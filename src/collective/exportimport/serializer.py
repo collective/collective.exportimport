@@ -25,6 +25,7 @@ from zope.schema.interfaces import IChoice
 from zope.schema.interfaces import ICollection
 from zope.schema.interfaces import IField
 from zope.schema.interfaces import IVocabularyTokenized
+from zope.schema.interfaces import ValidationError
 
 import base64
 import logging
@@ -66,6 +67,20 @@ FILE_SIZE_WARNING = 10000000
 IMAGE_SIZE_WARNING = 5000000
 
 logger = logging.getLogger(__name__)
+
+
+def get_default(field):
+    """The default of a field, or None if the default is not valid.
+
+    Reading the default of a field with a defaultFactory validates it.
+    The factory can return a value outside the vocabulary: the default
+    of the field "language" is the language of the item itself, which
+    can be a language that the site does not offer.
+    """
+    try:
+        return field.default
+    except ValidationError:
+        return None
 
 
 def get_blob_path(blob):
@@ -164,7 +179,7 @@ class CollectionFieldSerializer(DefaultFieldSerializer):
                     value_type.vocabulary.getTerm(v)
                 except LookupError:
                     # TODO: handle defaultFactory?
-                    if v not in [self.field.default, self.field.missing_value]:
+                    if v not in [get_default(self.field), self.field.missing_value]:
                         logger.info(
                             "Term lookup error: %r not in vocabulary %r for field %r of %r",
                             v,
@@ -193,7 +208,7 @@ class ChoiceFieldSerializer(DefaultFieldSerializer):
                 self.field.vocabulary.getTerm(value)
             except LookupError:
                 # TODO: handle defaultFactory?
-                if value not in [self.field.default, self.field.missing_value]:
+                if value not in [get_default(self.field), self.field.missing_value]:
                     logger.info(
                         "Term lookup error: %r not in vocabulary %r for field %r of %r",
                         value,

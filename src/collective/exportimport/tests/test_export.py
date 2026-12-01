@@ -144,6 +144,34 @@ class TestExport(unittest.TestCase):
         self.assertNotIn(u"@components", keys)
         self.assertNotIn(u"next_item", keys)
 
+    def test_export_content_document_with_language_not_offered_by_the_site(self):
+        # A document in a language that the site does not offer, for example
+        # after the language was removed from the site. The default of the
+        # field "language" is the language of the object itself, so the
+        # default is not in the vocabulary either.
+        app = self.layer["app"]
+        portal = self.layer["portal"]
+        login(app, SITE_OWNER_NAME)
+        doc = api.content.create(
+            container=portal, type="Document", id="doc1", title="Document 1"
+        )
+        doc.language = "de"
+        transaction.commit()
+
+        browser = self.open_page("@@export_content")
+        browser.getControl(name="portal_type").value = ["Document"]
+        DATA[:] = []
+        browser.getForm(action="@@export_content").submit(name="submit")
+        contents = browser.contents
+        if not browser.contents and DATA:
+            contents = DATA[-1]
+
+        # The document is exported with its language.
+        self.assertTrue(contents, "The export is empty")
+        data = json.loads(contents)
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["language"], "de")
+
     def test_export_content_document_without_migration(self):
         # First create some content.
         app = self.layer["app"]
