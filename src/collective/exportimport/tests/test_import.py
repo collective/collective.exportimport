@@ -1404,6 +1404,47 @@ class TestImport(unittest.TestCase):
         self.assertEqual(doc2.title, u"Document 2")
         self.assertEqual(doc2.description, u"A Description")
 
+    def test_import_content_with_list_of_errors(self):
+        # With "Write out Errors to file" the export appends the paths that
+        # failed to export to the list of items in the file.
+        app = self.layer["app"]
+        portal = self.layer["portal"]
+        login(app, SITE_OWNER_NAME)
+        doc = api.content.create(
+            container=portal, type="Document", id="doc1", title="Document 1"
+        )
+        transaction.commit()
+        browser = self.open_page("@@export_content")
+        browser.getControl(name="portal_type").value = ["Document"]
+        browser.getForm(action="@@export_content").submit(name="submit")
+        raw_data = browser.contents
+        if not browser.contents:
+            raw_data = DATA[-1]
+        data = json.loads(raw_data)
+        data.append(
+            {
+                "unexported_paths": [
+                    {
+                        "path": portal.absolute_url() + "/broken",
+                        "message": "Error exporting "
+                        + portal.absolute_url()
+                        + "/broken",
+                    }
+                ]
+            }
+        )
+        api.content.delete(doc)
+        transaction.commit()
+
+        browser = self.open_page("@@import_content")
+        upload = browser.getControl(name="jsonfile")
+        upload.add_file(
+            json.dumps(data).encode("utf-8"), "application/json", "Document.json"
+        )
+        browser.getForm(action="@@import_content").submit()
+        self.assertIn("Imported 1 items", browser.contents)
+        self.assertIn("doc1", portal.contentIds())
+
     def test_reset_dates(self):
         """Reset original modification and creation dates"""
         # First create some content to export.

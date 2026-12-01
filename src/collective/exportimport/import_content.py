@@ -346,6 +346,15 @@ class ImportContent(BrowserView):
             if self.limit and len(added) >= self.limit:
                 break
 
+            if "unexported_paths" in item and "@id" not in item:
+                # The list of paths that failed to export
+                # (option "Write out Errors to file" of the export).
+                logger.info(
+                    u"Skipping the list of %s errors of the export",
+                    len(item["unexported_paths"]),
+                )
+                continue
+
             uuid = item.get("UID")
             if uuid and uuid in self.DROP_UIDS:
                 continue
