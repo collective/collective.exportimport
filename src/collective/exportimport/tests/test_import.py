@@ -1404,6 +1404,50 @@ class TestImport(unittest.TestCase):
         self.assertEqual(doc2.title, u"Document 2")
         self.assertEqual(doc2.description, u"A Description")
 
+    def test_reset_dates_updates_the_catalog(self):
+        # The import sets the dates of the export on each item after the item
+        # was indexed. After @@reset_dates the catalog has the dates of the
+        # export, so that lists of recently modified content are right.
+        app = self.layer["app"]
+        portal = self.layer["portal"]
+        request = self.layer["request"]
+        login(app, SITE_OWNER_NAME)
+        doc = api.content.create(
+            container=portal, type="Document", id="doc1", title="Document 1"
+        )
+        doc_uid = doc.UID()
+        doc.creation_date = DateTime("2001/01/01 10:00:00 UTC")
+        doc.setModificationDate(DateTime("2001/02/03 04:05:00 UTC"))
+        doc.reindexObject(idxs=["created", "modified"])
+        transaction.commit()
+        browser = self.open_page("@@export_content")
+        browser.getControl(name="portal_type").value = ["Document"]
+        browser.getForm(action="@@export_content").submit(name="submit")
+        raw_data = browser.contents
+        if not browser.contents:
+            raw_data = DATA[-1]
+        api.content.delete(doc)
+        transaction.commit()
+
+        browser = self.open_page("@@import_content")
+        upload = browser.getControl(name="jsonfile")
+        upload.add_file(raw_data, "application/json", "Document.json")
+        browser.getForm(action="@@import_content").submit()
+        self.assertIn("Imported 1 items", browser.contents)
+
+        request.form["form.submitted"] = True
+        view = api.content.get_view("reset_dates", portal, request)
+        view()
+
+        doc = portal["doc1"]
+        exported = DateTime("2001/02/03 04:05:00 UTC")
+        self.assertEqual(doc.modified().millis(), exported.millis())
+        before = {"query": DateTime("2001/12/31"), "range": "max"}
+        self.assertEqual(len(api.content.find(UID=doc_uid, modified=before)), 1)
+        self.assertEqual(len(api.content.find(UID=doc_uid, created=before)), 1)
+        brain = api.content.find(UID=doc_uid)[0]
+        self.assertEqual(brain.modified.millis(), exported.millis())
+
     def test_reset_dates(self):
         """Reset original modification and creation dates"""
         # First create some content to export.
