@@ -5,6 +5,10 @@ Changelog
 1.17 (unreleased)
 -----------------
 
+- Export items whose language is not offered by the site: reading the default
+  of a choice field no longer fails the export.
+  [mliebischer]
+
 - Fix importing revisions where the id of an object changed by always keeping the final id.
   [pbauer]
 
