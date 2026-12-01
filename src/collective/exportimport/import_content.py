@@ -1096,14 +1096,16 @@ class ResetModifiedAndCreatedDate(BrowserView):
 
 
 def reset_dates(obj, path):
+    # The import sets the dates on the item after it was indexed, so the
+    # catalog has to be updated even when the item has the right date already.
     modified = getattr(obj.aq_base, "modification_date_migrated", None)
-    if modified and modified != obj.modification_date:
+    if modified:
         obj.modification_date = modified
         del obj.modification_date_migrated
         obj.reindexObject(idxs=["modified"])
 
     created = getattr(obj.aq_base, "creation_date_migrated", None)
-    if created and created != obj.creation_date:
+    if created:
         obj.creation_date = created
         del obj.creation_date_migrated
         obj.reindexObject(idxs=["created"])

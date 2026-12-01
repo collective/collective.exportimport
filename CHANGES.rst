@@ -5,6 +5,10 @@ Changelog
 1.17 (unreleased)
 -----------------
 
+- reset_dates: update the catalog also for items that were not changed after
+  the import.
+  [mliebischer]
+
 - Fix importing revisions where the id of an object changed by always keeping the final id.
   [pbauer]
 
