@@ -5,6 +5,10 @@ Changelog
 1.17 (unreleased)
 -----------------
 
+- Import a file that was exported with "Write out Errors to file": the list of
+  errors at its end is skipped.
+  [mliebischer]
+
 - Fix importing revisions where the id of an object changed by always keeping the final id.
   [pbauer]
 
