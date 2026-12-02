@@ -1160,8 +1160,6 @@ You can export/import Zope user like this.
     from collective.exportimport.export_other import BaseExport
     from plone import api
 
-    import six
-
     class ExportZopeUsers(BaseExport):
 
         AUTO_ROLES = ["Authenticated"]

@@ -37,7 +37,6 @@ from zope.interface import providedBy
 import json
 import logging
 import os
-import six
 
 HAS_AT = is_distribution_installed("Products.Archetypes")
 HAS_DX = is_distribution_installed("zc.relation")
@@ -282,7 +281,7 @@ class ExportMembers(BaseExport):
         users = acl.source_users
         passwords = users._user_passwords
         password = passwords.get(userId, "")
-        if six.PY3 and isinstance(password, bytes):
+        if isinstance(password, bytes):
             # bytes are not json serializable.
             # Happens at least in the tests.
             password = password.decode("utf-8")
@@ -748,7 +747,7 @@ def export_portlets_blacklist(obj):
 
 def safe_bytes(value, encoding="utf-8"):
     """Convert text to bytes of the specified encoding."""
-    if isinstance(value, six.text_type):
+    if isinstance(value, str):
         value = value.encode(encoding)
     return value
 

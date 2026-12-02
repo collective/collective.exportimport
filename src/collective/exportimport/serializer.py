@@ -29,7 +29,6 @@ from zope.schema.interfaces import IVocabularyTokenized
 
 import base64
 import logging
-import six
 
 HAS_AT = is_distribution_installed("Products.Archetypes")
 HAS_TALES = is_distribution_installed("Products.TALESField")
@@ -642,18 +641,8 @@ class ExportingBlocksJSONFieldSerializer(DefaultFieldSerializer):
     """
 
 
-if six.PY2:
-
-    @adapter(long)
-    @implementer(IJsonCompatible)
-    def long_converter(value):
-        # convert long (py2 only)
-        return int(str(value))
-
-else:
-
-    @adapter(int)
-    @implementer(IJsonCompatible)
-    def long_converter(value):
-        # same as default_converter for py3
-        return value
+@adapter(int)
+@implementer(IJsonCompatible)
+def long_converter(value):
+    # same as default_converter for py3
+    return value

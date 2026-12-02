@@ -6,6 +6,7 @@ from collective.exportimport.interfaces import IMigrationMarker
 from datetime import datetime
 from DateTime import DateTime
 from datetime import timedelta
+from pathlib import Path
 from Persistence import PersistentMapping
 from plone import api
 from plone.api.exc import InvalidParameterError
@@ -19,8 +20,8 @@ from Products.CMFPlone.interfaces.constrains import ISelectableConstrainTypes
 from Products.CMFPlone.utils import _createObjectByType
 from Products.Five import BrowserView
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
-from six.moves.urllib.parse import unquote
-from six.moves.urllib.parse import urlparse
+from urllib.parse import unquote
+from urllib.parse import urlparse
 from zExceptions import NotFound
 from zope.component import getMultiAdapter
 from zope.component import getUtility
@@ -33,7 +34,6 @@ import json
 import logging
 import os
 import random
-import six
 import transaction
 
 try:
@@ -42,11 +42,6 @@ try:
     HAS_COLLECTION_FIX = True
 except ImportError:
     HAS_COLLECTION_FIX = False
-
-if six.PY2:
-    from pathlib2 import Path
-else:
-    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 BLOB_HOME = os.getenv("COLLECTIVE_EXPORTIMPORT_BLOB_HOME", "")
@@ -672,12 +667,7 @@ class ImportContent(BrowserView):
         modified = dateutil.parser.parse(item["modified"])
         # add one millisecond to prevent created being before first revision
         modified = modified + timedelta(milliseconds=1)
-        if six.PY2:
-            import time
-
-            timestamp = time.mktime(modified.timetuple())
-        else:
-            timestamp = datetime.timestamp(modified)
+        timestamp = datetime.timestamp(modified)
         from plone.app.versioningbehavior import _ as PAV
 
         if initial:

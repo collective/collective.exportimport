@@ -15,6 +15,9 @@ Changelog
   setuptools 82 and later, which no longer ship ``pkg_resources``.
   [erral]
 
+- Remove the ``six`` dependency and the remaining Python 2 compatibility code.
+  [erral]
+
 
 1.16 (2026-02-27)
 -----------------

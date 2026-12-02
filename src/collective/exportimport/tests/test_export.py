@@ -20,7 +20,6 @@ from zope.lifecycleevent import modified
 import json
 import os
 import shutil
-import six
 import tempfile
 import transaction
 import unittest
@@ -672,11 +671,6 @@ class TestExport(unittest.TestCase):
         portal = self.layer["portal"]
         request = self.layer["request"]
         login(app, SITE_OWNER_NAME)
-        if six.PY2:
-            # in Plone 4.3 this is somehow not set...
-            IAnnotations(request)[
-                "plone.app.versioningbehavior-changeNote"
-            ] = u"initial_version_changeNote"
         doc1 = api.content.create(
             container=portal,
             type="Document",

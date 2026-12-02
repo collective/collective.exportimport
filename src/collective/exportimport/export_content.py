@@ -31,7 +31,6 @@ from zope.schema import getFields
 import json
 import logging
 import os
-import six
 import tempfile
 
 HAS_AT = is_distribution_installed("Products.Archetypes")
@@ -637,6 +636,6 @@ def migrate_field(item, old, new):
 
 def safe_bytes(value, encoding="utf-8"):
     """Convert text to bytes of the specified encoding."""
-    if isinstance(value, six.text_type):
+    if isinstance(value, str):
         value = value.encode(encoding)
     return value

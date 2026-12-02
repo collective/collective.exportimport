@@ -25,7 +25,6 @@ from zope.component import createObject
 import json
 import os
 import shutil
-import six
 import tempfile
 import transaction
 import unittest
@@ -1280,11 +1279,6 @@ class TestImport(unittest.TestCase):
         portal = self.layer["portal"]
         request = self.layer["request"]
         login(app, SITE_OWNER_NAME)
-        if six.PY2:
-            # in Plone 4.3 this is somehow not set...
-            IAnnotations(request)[
-                "plone.app.versioningbehavior-changeNote"
-            ] = u"initial_version_changeNote"
         doc1 = api.content.create(
             container=portal,
             type="Document",
@@ -1384,10 +1378,6 @@ class TestImport(unittest.TestCase):
 
         history = repo_tool.getHistoryMetadata(doc2)
         self.assertEqual(history.getLength(countPurged=True), 4)
-
-        if six.PY2:
-            # In 5.1 and 5.0 on py2 this test sometimes fails in gh-actions, locally they pass. Duh!
-            return
 
         history_meta = history.retrieve(2)
         self.assertEqual(

@@ -6,6 +6,7 @@ from collective.exportimport import config
 from collective.exportimport.interfaces import IMigrationMarker
 from collective.exportimport.utils import is_distribution_installed
 from datetime import datetime
+from html import unescape
 from OFS.interfaces import IOrderedContainer
 from operator import itemgetter
 from collective.exportimport.export_other import PORTAL_PLACEHOLDER
@@ -34,7 +35,6 @@ from ZPublisher.HTTPRequest import FileUpload
 import dateutil
 import json
 import logging
-import six
 import transaction
 
 try:
@@ -57,13 +57,6 @@ try:
     HAS_PAM = True
 except ImportError:
     HAS_PAM = False
-
-if six.PY2:
-    from HTMLParser import HTMLParser
-
-    unescape = HTMLParser().unescape
-else:
-    from html import unescape
 
 if is_distribution_installed("plone.app.discussion"):
     HAS_DISCUSSION = True
@@ -578,14 +571,9 @@ class ImportDefaultPages(BrowserView):
                 # index_html is automatically used as default page
                 continue
 
-            if six.PY2:
-                if obj.getDefaultPage() == default_page.encode("utf-8"):
-                    continue
-                obj.setDefaultPage(default_page.encode("utf-8"))
-            else:
-                if obj.getDefaultPage() == default_page:
-                    continue
-                obj.setDefaultPage(default_page)
+            if obj.getDefaultPage() == default_page:
+                continue
+            obj.setDefaultPage(default_page)
             logger.debug(
                 u"Set %s as default page for %s", default_page, obj.absolute_url()
             )
