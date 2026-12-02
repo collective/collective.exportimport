@@ -11,11 +11,30 @@ Changelog
 - Handle errors during revision export.
   [pbauer]
 
+- Drop support for Python 2 and Plone versions older than 6.2. The package now
+  requires Python 3.10 or later.
+  [erral]
+
+- Use native namespace packages instead of ``pkg_resources``-style namespace
+  packages.
+  [erral]
+
 - Replace ``pkg_resources`` with ``importlib.metadata`` so the package works with
-  setuptools 82 and later, which no longer ship ``pkg_resources``.
+  setuptools 82 and later, which no longer ship ``pkg_resources``. This also
+  removes the ``setuptools`` runtime dependency.
   [erral]
 
 - Remove the ``six`` dependency and the remaining Python 2 compatibility code.
+  [erral]
+
+- Remove the remaining Archetypes support: the Archetypes serializers, the
+  AT topic exporter, the ``Products.Archetypes``/``plone.app.blob`` ZCML
+  adapters and the ``HAS_AT`` checks. The unused ``hurry.filesize`` dependency
+  was removed as well.
+  [erral]
+
+- Run the tests against ``plone.restapi`` main until a release containing the
+  multipart file deserialization fix is available.
   [erral]
 
 
