@@ -14,7 +14,6 @@ long_description = "\n\n".join(
 
 install_requires = [
     "hurry.filesize",
-    "setuptools",
     "six",
     "beautifulsoup4",
     "ijson",

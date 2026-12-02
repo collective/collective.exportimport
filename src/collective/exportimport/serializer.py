@@ -4,6 +4,7 @@ from collective.exportimport.interfaces import IMigrationMarker
 from collective.exportimport.interfaces import IPathBlobsMarker
 from collective.exportimport.interfaces import IRawRichTextMarker
 from collective.exportimport.interfaces import ITalesField
+from collective.exportimport.utils import is_distribution_installed
 from hurry.filesize import size
 from plone.app.textfield.interfaces import IRichText
 from plone.dexterity.interfaces import IDexterityContent
@@ -28,38 +29,12 @@ from zope.schema.interfaces import IVocabularyTokenized
 
 import base64
 import logging
-import pkg_resources
 import six
 
-try:
-    pkg_resources.get_distribution("Products.Archetypes")
-except pkg_resources.DistributionNotFound:
-    HAS_AT = False
-else:
-    HAS_AT = True
-
-
-try:
-    pkg_resources.get_distribution("Products.TALESField")
-except pkg_resources.DistributionNotFound:
-    HAS_TALES = False
-else:
-    HAS_TALES = True
-
-
-try:
-    pkg_resources.get_distribution("plone.app.blob")
-except pkg_resources.DistributionNotFound:
-    HAS_BLOB = False
-else:
-    HAS_BLOB = True
-
-try:
-    pkg_resources.get_distribution("plone.app.contenttypes")
-except pkg_resources.DistributionNotFound:
-    HAS_PAC = False
-else:
-    HAS_PAC = True
+HAS_AT = is_distribution_installed("Products.Archetypes")
+HAS_TALES = is_distribution_installed("Products.TALESField")
+HAS_BLOB = is_distribution_installed("plone.app.blob")
+HAS_PAC = is_distribution_installed("plone.app.contenttypes")
 
 
 FILE_SIZE_WARNING = 10000000

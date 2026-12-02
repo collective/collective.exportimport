@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 
 import os
-import pkg_resources
 import subprocess
+from pathlib import Path
 
 
 domain = "collective.exportimport"
-os.chdir(pkg_resources.resource_filename(domain, ""))
-os.chdir("../../../")
+os.chdir(Path(__file__).resolve().parents[4])
 target_path = "src/collective/exportimport/"
 locale_path = target_path + "locales/"
 i18ndude = "./bin/i18ndude"

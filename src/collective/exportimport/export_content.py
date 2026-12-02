@@ -7,6 +7,7 @@ from collective.exportimport.interfaces import IBase64BlobsMarker
 from collective.exportimport.interfaces import IMigrationMarker
 from collective.exportimport.interfaces import IPathBlobsMarker
 from collective.exportimport.interfaces import IRawRichTextMarker
+from collective.exportimport.utils import is_distribution_installed
 from operator import itemgetter
 from plone import api
 from plone.app.layout.viewlets.content import ContentHistoryViewlet
@@ -30,55 +31,38 @@ from zope.schema import getFields
 import json
 import logging
 import os
-import pkg_resources
 import six
 import tempfile
 
-try:
-    pkg_resources.get_distribution("Products.Archetypes")
-except pkg_resources.DistributionNotFound:
-    ReferenceField = None
-    IBaseObject = None
-    HAS_AT = False
-else:
+HAS_AT = is_distribution_installed("Products.Archetypes")
+if HAS_AT:
     from Products.Archetypes.atapi import ReferenceField
     from Products.Archetypes.interfaces import IBaseObject
-
-    HAS_AT = True
-
-try:
-    pkg_resources.get_distribution("plone.dexterity")
-except pkg_resources.DistributionNotFound:
-    IDexterityContent = None
-    iterSchemata = None
-    HAS_DX = False
 else:
+    ReferenceField = None
+    IBaseObject = None
+
+HAS_DX = is_distribution_installed("plone.dexterity")
+if HAS_DX:
     from plone.dexterity.interfaces import IDexterityContent
     from plone.dexterity.utils import iterSchemata
-
-    HAS_DX = True
-
-try:
-    pkg_resources.get_distribution("plone.app.contenttypes")
-except pkg_resources.DistributionNotFound:
-    ICollection = None
-    HAS_PAC = False
 else:
+    IDexterityContent = None
+    iterSchemata = None
+
+HAS_PAC = is_distribution_installed("plone.app.contenttypes")
+if HAS_PAC:
     from plone.app.contenttypes.interfaces import ICollection
-
-    HAS_PAC = True
-
-try:
-    pkg_resources.get_distribution("z3c.relationfield")
-except pkg_resources.DistributionNotFound:
-    IRelationChoice = None
-    IRelationList = None
-    HAS_RELATIONS = False
 else:
+    ICollection = None
+
+HAS_RELATIONS = is_distribution_installed("z3c.relationfield")
+if HAS_RELATIONS:
     from z3c.relationfield.interfaces import IRelationChoice
     from z3c.relationfield.interfaces import IRelationList
-
-    HAS_RELATIONS = True
+else:
+    IRelationChoice = None
+    IRelationList = None
 
 
 logger = logging.getLogger(__name__)

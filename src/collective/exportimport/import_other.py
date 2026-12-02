@@ -4,6 +4,7 @@ from BTrees.LLBTree import LLSet
 from collective.exportimport import _
 from collective.exportimport import config
 from collective.exportimport.interfaces import IMigrationMarker
+from collective.exportimport.utils import is_distribution_installed
 from datetime import datetime
 from OFS.interfaces import IOrderedContainer
 from operator import itemgetter
@@ -33,7 +34,6 @@ from ZPublisher.HTTPRequest import FileUpload
 import dateutil
 import json
 import logging
-import pkg_resources
 import six
 import transaction
 
@@ -65,16 +65,14 @@ if six.PY2:
 else:
     from html import unescape
 
-try:
-    pkg_resources.get_distribution("plone.app.discussion")
-except pkg_resources.DistributionNotFound:
-    HAS_DISCUSSION = False
-    Comment = None
-    IConversation = None
-else:
+if is_distribution_installed("plone.app.discussion"):
     HAS_DISCUSSION = True
     from plone.app.discussion.comment import Comment
     from plone.app.discussion.interfaces import IConversation
+else:
+    HAS_DISCUSSION = False
+    Comment = None
+    IConversation = None
 
 
 logger = logging.getLogger(__name__)

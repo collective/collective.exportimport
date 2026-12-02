@@ -11,6 +11,10 @@ Changelog
 - Handle errors during revision export.
   [pbauer]
 
+- Replace ``pkg_resources`` with ``importlib.metadata`` so the package works with
+  setuptools 82 and later, which no longer ship ``pkg_resources``.
+  [erral]
+
 
 1.16 (2026-02-27)
 -----------------
