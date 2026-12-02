@@ -13,7 +13,6 @@ long_description = "\n\n".join(
 )
 
 install_requires = [
-    "hurry.filesize",
     "beautifulsoup4",
     "ijson",
     "plone.api >= 1.8.4",

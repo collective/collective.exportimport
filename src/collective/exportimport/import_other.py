@@ -328,7 +328,7 @@ class ImportRelations(BrowserView):
 
     def import_relations(self, data):
         ignore = [
-            "translationOf",  # old LinguaPlone
+            "translationOf",  # legacy translations
             "isReferencing",  # linkintegrity
             "internal_references",  # obsolete
             "link",  # tab

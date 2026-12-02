@@ -33,14 +33,6 @@ import logging
 import os
 import tempfile
 
-HAS_AT = is_distribution_installed("Products.Archetypes")
-if HAS_AT:
-    from Products.Archetypes.atapi import ReferenceField
-    from Products.Archetypes.interfaces import IBaseObject
-else:
-    ReferenceField = None
-    IBaseObject = None
-
 HAS_DX = is_distribution_installed("plone.dexterity")
 if HAS_DX:
     from plone.dexterity.interfaces import IDexterityContent
@@ -69,7 +61,7 @@ logger = logging.getLogger(__name__)
 _marker = object()
 
 # copied from plone.app.contenttypes inplace migration
-LISTING_VIEW_MAPPING = {  # OLD (AT and old DX) : NEW
+LISTING_VIEW_MAPPING = {  # OLD (legacy exports) : NEW
     "all_content": "full_view",
     "atct_album_view": "album_view",
     "atct_topic_view": "listing_view",
@@ -486,11 +478,7 @@ class ExportContent(BrowserView):
         item.pop("locallyAllowedTypes", None)
 
         # 2. Remove all relationfields
-        if HAS_AT and IBaseObject.providedBy(obj):
-            for field in obj.schema.fields():
-                if isinstance(field, ReferenceField):
-                    item.pop(field.__name__, None)
-        elif HAS_DX and HAS_RELATIONS and IDexterityContent.providedBy(obj):
+        if HAS_DX and HAS_RELATIONS and IDexterityContent.providedBy(obj):
             for schema in iterSchemata(obj):
                 for name, field in getFields(schema).items():
                     if IRelationChoice.providedBy(field) or IRelationList.providedBy(
@@ -498,7 +486,7 @@ class ExportContent(BrowserView):
                     ):
                         item.pop(name, None)
 
-        # 3. Change default-fieldnames (AT to DX)
+        # 3. Change default fieldnames from older exports
         item = migrate_field(item, "excludeFromNav", "exclude_from_nav")
         item = migrate_field(item, "allowDiscussion", "allow_discussion")
         item = migrate_field(item, "subject", "subjects")
@@ -522,20 +510,17 @@ class ExportContent(BrowserView):
         item = migrate_field(item, "contactName", "contact_name")
         item = migrate_field(item, "contactPhone", "contact_phone")
 
-        # 4. Fix view names on Folders and Collection
+        # 4. Fix legacy view names on Folders and Collection
         if self.safe_portal_type in ("collection", "topic", "folder"):
             old_layout = item.get("layout", "does_not_exist")
             if old_layout in LISTING_VIEW_MAPPING:
                 item["layout"] = LISTING_VIEW_MAPPING[old_layout]
 
-        # The following fixes are happeing in other places:
-        # 5. Fix issue with AT Text fields
-        # This is done in the ATTextFieldSerializer
-
-        # 6. Fix collection-criteria
+        # The following fixes are happening in other places:
+        # 5. Fix collection-criteria
         # This is done during export and in @@fix_collection_queries
 
-        # 7. Fix image links and scales
+        # 6. Fix image links and scales
         # This is done in @@fix_html
 
         return item
@@ -598,7 +583,7 @@ class ExportContent(BrowserView):
             item_version = serializer(include_items=False, version=version_id)
             item_version = self.update_data_for_migration(item_version, obj)
             item["exportimport.versions"][version_id] = item_version
-            # inject metadata (missing for Archetypes content):
+            # inject metadata (missing for legacy content):
             comment = history_metadata.retrieve(version_id)["metadata"]["sys_metadata"][
                 "comment"
             ]

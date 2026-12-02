@@ -11,7 +11,6 @@ from plone import api
 from plone.app.portlets.interfaces import IPortletTypeInterface
 from plone.app.redirector.interfaces import IRedirectionStorage
 from plone.app.textfield.value import RichTextValue
-from plone.app.uuid.utils import uuidToObject
 from plone.portlets.constants import CONTENT_TYPE_CATEGORY
 from plone.portlets.constants import CONTEXT_CATEGORY
 from plone.portlets.constants import GROUP_CATEGORY
@@ -38,7 +37,6 @@ import json
 import logging
 import os
 
-HAS_AT = is_distribution_installed("Products.Archetypes")
 HAS_DX = is_distribution_installed("zc.relation")
 
 if is_distribution_installed("z3c.relationfield"):
@@ -122,38 +120,6 @@ class ExportRelations(BaseExport):
 
     def get_all_references(self, debug=False, include_linkintegrity=False):
         results = []
-
-        if HAS_AT:
-            from Products.Archetypes.config import REFERENCE_CATALOG
-
-            # Archetypes
-            # Get all data from the reference_catalog if it exists
-            reference_catalog = getToolByName(self.context, REFERENCE_CATALOG, None)
-            if reference_catalog is not None:
-                ref_catalog = reference_catalog._catalog
-                for rid in ref_catalog.data:
-                    rel = ref_catalog[rid]
-                    if (
-                        not include_linkintegrity
-                        and rel.relationship == "isReferencing"
-                    ):
-                        continue
-                    source = uuidToObject(rel.sourceUID)
-                    target = uuidToObject(rel.targetUID)
-                    if not source or not target:
-                        continue
-                    item = {
-                        "from_uuid": rel.sourceUID,
-                        "to_uuid": rel.targetUID,
-                        "relationship": rel.relationship,
-                    }
-                    if debug:
-                        item["from_path"] = source.absolute_url_path()
-                        item["to_path"] = target.absolute_url_path()
-                    item = self.reference_hook(item)
-                    if item is None:
-                        continue
-                    results.append(item)
 
         if HAS_DX:
             from zc.relation.interfaces import ICatalog
@@ -338,33 +304,7 @@ class ExportTranslations(BaseExport):
     def all_translations(self):  # noqa: C901
         results = []
 
-        # Archetypes with LinguaPlone
-        if HAS_AT:
-            HAS_LINGUAPLONE = is_distribution_installed("Products.LinguaPlone")
-
-            if HAS_LINGUAPLONE:
-                from Products.Archetypes.config import REFERENCE_CATALOG
-
-                # Get all data from the reference_catalog if it exists
-                reference_catalog = getToolByName(self.context, REFERENCE_CATALOG, None)
-                if reference_catalog is not None:
-                    for ref in reference_catalog(relationship="translationOf"):
-                        source = api.content.get(UID=ref.sourceUID)
-                        if not source:
-                            continue
-                        item = {}
-                        translations = source.getTranslations()
-                        for lang in translations:
-                            if not lang:
-                                continue
-                            uuid = IUUID(translations[lang][0], None)
-                            if uuid:
-                                item[lang] = uuid
-                        if len(item) < 2:
-                            continue
-                        results.append(item)
-
-        # Archetypes and Dexterity with plone.app.multilingual
+        # Dexterity with plone.app.multilingual
         portal_catalog = api.portal.get_tool("portal_catalog")
         if "TranslationGroup" not in portal_catalog.indexes():
             logger.debug(u"No index TranslationGroup (p.a.multilingual not installed)")

@@ -47,14 +47,14 @@ Features
 
 Export supports:
 
-* Plone 4, 5 and 6
-* Archetypes and Dexterity
-* Python 2 and 3
-* plone.app.multilingual, Products.LinguaPlone, raptus.multilanguagefields
+* Plone 6.2
+* Dexterity
+* Python 3
+* plone.app.multilingual
 
 Import supports:
 
-* Plone 5.2+, Dexterity, Python 2 and 3, plone.app.multilingual
+* Plone 6.2+, Dexterity, Python 3, plone.app.multilingual
 
 
 Installation
@@ -128,7 +128,7 @@ Migrations
 
 When a in-place-migration is not required you can choose this add-on to migrate the most important parts of your site to json and then import it into a new Plone instance of your targeted version:
 
-* Export content from a Plone site (it supports Plone 4 and 5, Archetypes and Dexterity, Python 2 and 3).
+* Export content from a Plone 6.2 site (Dexterity, Python 3).
 * Import the exported content into a new site (Plone 5.2+, Dexterity, Python 3)
 * Export and import relations, users and groups with their roles, translations, local roles, ordering, default-pages, comments, portlets and redirects.
 
@@ -182,7 +182,7 @@ Use for migrations
 
 A main use-case of this package is migration from one Plone-Version to another.
 
-Exporting Archetypes content and importing that as Dexterity content works fine but due to changes in field-names some settings would get lost.
+Content exported from older Plone versions with Archetypes can be imported as Dexterity content, but due to changes in field-names some settings would get lost.
 For example the setting to exclude content from the navigation was renamed from ``excludeFromNav`` to ``exclude_from_nav``.
 
 To fix this you can check the checkbox "Modify exported data for migrations".
@@ -190,7 +190,7 @@ This will modify the data during export:
 
 * Drop unused data (e.g. `next_item` and `components`)
 * Remove all relation fields
-* Change some field names that changed between Archetypes and Dexterity
+* Change legacy field names to their Dexterity equivalents
 
   * ``excludeFromNav`` → ``exclude_from_nav``
   * ``allowDiscussion`` → ``allow_discussion``
@@ -232,8 +232,7 @@ Like this you can set values on the imported object that are expected to be ther
 Export versioned content
 ------------------------
 
-Exporting versions of Archetypes content will not work because of a bug in plone.restapi (https://github.com/plone/plone.restapi/issues/1335).
-For export to work you need to use a version between 7.7.0 and 8.0.0 (if released) or a source-checkout of the branch 7.x.x.
+Versioned content is supported for Dexterity content.
 
 
 Notes on speed and large migrations

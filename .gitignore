@@ -6,6 +6,7 @@
 *.swp
 # dirs
 bin/
+/src/plone.restapi/
 buildout-cache/
 develop-eggs/
 eggs/
