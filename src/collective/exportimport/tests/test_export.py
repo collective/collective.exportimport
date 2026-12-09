@@ -10,10 +10,14 @@ from plone.app.testing import login
 from plone.app.testing import SITE_OWNER_NAME
 from plone.app.testing import SITE_OWNER_PASSWORD
 from plone.app.testing import TEST_USER_ID
+from plone.dexterity.fti import DexterityFTI
 from z3c.relationfield import RelationValue
 from zope.annotation.interfaces import IAnnotations
 from zope.component import createObject
+from zope.component import getGlobalSiteManager
 from zope.component import getUtility
+from zope.i18n.interfaces import ITranslationDomain
+from zope.i18n.simpletranslationdomain import SimpleTranslationDomain
 from zope.intid.interfaces import IIntIds
 from zope.lifecycleevent import modified
 
@@ -99,6 +103,34 @@ class TestExport(unittest.TestCase):
         else:
             with self.assertRaises(LookupError):
                 browser.getControl(name="portal_type")
+
+    def test_export_content_page_translates_type_title_in_domain_of_type(self):
+        # An add-on type can have its own i18n_domain. Its title must be
+        # translated in that domain, not only in the plone domain.
+        app = self.layer["app"]
+        portal = self.layer["portal"]
+        login(app, SITE_OWNER_NAME)
+        domain = SimpleTranslationDomain(
+            "my.addon", {("en", "label_my_type"): u"My Type"}
+        )
+        gsm = getGlobalSiteManager()
+        gsm.registerUtility(domain, ITranslationDomain, name="my.addon")
+        self.addCleanup(
+            gsm.unregisterUtility, domain, ITranslationDomain, name="my.addon"
+        )
+        fti = DexterityFTI("MyType")
+        portal.portal_types._setObject("MyType", fti)
+        fti.klass = "plone.dexterity.content.Item"
+        fti.behaviors = ("plone.app.dexterity.behaviors.metadata.IBasic",)
+        fti.title = "label_my_type"
+        fti.i18n_domain = "my.addon"
+        api.content.create(container=portal, type="MyType", id="item1", title="Item 1")
+        transaction.commit()
+
+        browser = self.open_page("@@export_content")
+        self.assertIn("MyType", browser.getControl(name="portal_type").options)
+        self.assertIn("My Type - MyType (1)", browser.contents)
+        self.assertNotIn("label_my_type", browser.contents)
 
     def test_export_content_document_with_migration(self):
         # First create some content.
