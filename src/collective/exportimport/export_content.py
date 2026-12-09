@@ -424,8 +424,10 @@ class ExportContent(BrowserView):
                     {
                         "number": number,
                         "value": fti.id,
+                        # fti.Title() carries the i18n_domain of the type.
+                        # Types without one are translated with plone.
                         "title": translate(
-                            safe_unicode(fti.title),
+                            safe_unicode(fti.Title()),
                             domain="plone",
                             context=self.request,
                         ),

@@ -5,6 +5,10 @@ Changelog
 1.17 (unreleased)
 -----------------
 
+- Export form: translate the title of a content type in the i18n_domain of
+  the type, not only in the plone domain.
+  [mliebischer]
+
 - Fix importing revisions where the id of an object changed by always keeping the final id.
   [pbauer]
 
