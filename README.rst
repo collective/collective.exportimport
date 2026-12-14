@@ -77,7 +77,7 @@ Version 2.x supports Plone 6.1 on Python 3.10 to 3.13, and Plone 6.2 on Python 3
 It is tested on each of them.
 It uses native namespace packages (PEP 420) and no longer calls ``pkg_resources``, which setuptools 84 (Plone 6.2.3) no longer ships.
 
-To export from Plone 4.3 to 6.0, or from Python 2, install version 1.x (``collective.exportimport < 2``) in the old site:
+To export from Plone 4.3 to 6.0, from Python 2 or Archetypes content, install version 1.x (``collective.exportimport < 2``) in the old site:
 the json format is the same, so you can still import the result with version 2.x in Plone 6.1 or 6.2.
 If you run into problems, file an issue at: https://github.com/collective/collective.exportimport/issues
 
@@ -194,7 +194,7 @@ This will modify the data during export:
 
 * Drop unused data (e.g. `next_item` and `components`)
 * Remove all relation fields
-* Change some field names that changed between Archetypes and Dexterity
+* Change some field names that changed between Archetypes and Dexterity (1.x only)
 
   * ``excludeFromNav`` → ``exclude_from_nav``
   * ``allowDiscussion`` → ``allow_discussion``
@@ -212,7 +212,7 @@ This will modify the data during export:
   * ``contactPhone`` → ``contact_phone``
 
 * Update view names on Folders and Collection that changed since Plone 4.
-* Export ``ATTopic`` and their criteria to Collections with querystrings.
+* Export ``ATTopic`` and their criteria to Collections with querystrings (1.x only).
 * Update Collection-criteria.
 * Links and images in Richtext-Fields of content and portlets have changes since Plone 4.
   the view ``/@@fix_html`` allows you to fix these.
@@ -1648,7 +1648,7 @@ Fixing invalid collection queries
 Some queries changes between Plone 4 and 5.
 This fixes the issues.
 
-The actual migration of topics to collections in ``collective.exportimport.serializer.SerializeTopicToJson`` does not (yet) take care of that.
+The actual migration of topics to collections in ``collective.exportimport.serializer.SerializeTopicToJson`` (1.x) does not take care of that.
 
 .. code-block:: python
 

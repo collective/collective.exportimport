@@ -45,13 +45,11 @@ dependencies = [
     "plone.app.portlets",
     "plone.app.redirector",
     "plone.app.textfield",
-    "plone.app.uuid",
     "plone.base",
     "plone.dexterity",
     "plone.i18n",
     "plone.namedfile",
     "plone.portlets",
-    "plone.registry",
     "plone.restapi",
     "plone.schema",
     "plone.uuid",
@@ -59,6 +57,8 @@ dependencies = [
     "Products.CMFPlone",
     "Products.ZCatalog",
     "python-dateutil",
+    "z3c.relationfield",
+    "zc.relation",
     "Zope",
     "zope.annotation",
     "zope.component",
@@ -86,7 +86,6 @@ test = [
     "plone.app.testing",
     "plone.classicui",
     "plone.testing",
-    "z3c.relationfield",
     "zope.intid",
 ]
 
@@ -181,7 +180,7 @@ Zope = [
 ]
 python-dateutil = ['dateutil']
 pytest-plone = ['pytest', 'zope.pytestlayer', 'plone.testing', 'plone.app.testing']
-ignore-packages = ['collective.relationhelpers', 'plone.app.blob', 'plone.app.discussion', 'plone.app.multilingual', 'plone.app.querystring', 'plone.app.versioningbehavior', 'plone.classicui', 'Products.Archetypes', 'Products.ATContentTypes', 'Products.LinguaPlone', 'Products.TALESField', 'z3c.relationfield', 'zc.relation']
+ignore-packages = ['collective.relationhelpers', 'plone.app.discussion', 'plone.app.multilingual', 'plone.app.querystring', 'plone.app.versioningbehavior', 'plone.classicui']
 beautifulsoup4 = ['bs4']
 
 ##

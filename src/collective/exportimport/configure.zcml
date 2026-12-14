@@ -21,15 +21,6 @@
       />
 
   <browser:page
-      name="export_content"
-      for="Products.ATContentTypes.interfaces.IATTopic"
-      class=".export_topic.ExportTopic"
-      template="templates/export_content.pt"
-      permission="cmf.ManagePortal"
-      zcml:condition="installed Products.ATContentTypes.content.topic"
-      />
-
-  <browser:page
       name="export_relations"
       for="zope.interface.Interface"
       class=".export_other.ExportRelations"
@@ -100,61 +91,6 @@
       class=".export_other.ExportRedirects"
       template="templates/export_other.pt"
       permission="cmf.ManagePortal"
-      />
-
-  <!-- Serializers -->
-  <!--
-    We check for a subpackage of Products.Archetypes to avoid false positives
-    due to code aliases in migration code
-  -->
-  <adapter
-      factory=".serializer.ATFileFieldSerializer"
-      zcml:condition="installed Products.Archetypes.atapi"
-      />
-  <adapter
-      factory=".serializer.ATImageFieldSerializer"
-      zcml:condition="installed Products.Archetypes.atapi"
-      />
-  <adapter
-      factory=".serializer.ATImageFieldSerializerForBlobPaths"
-      zcml:condition="installed Products.Archetypes.atapi"
-      />
-
-  <adapter
-      factory=".serializer.ATTalesFieldSerializer"
-      zcml:condition="installed Products.TALESField"
-      />
-
-  <adapter
-      factory=".serializer.ATTextFieldSerializer"
-      zcml:condition="installed Products.Archetypes.atapi"
-      />
-  <configure zcml:condition="installed Products.Archetypes.atapi">
-    <adapter
-        factory=".serializer.SerializeTopicToJson"
-        zcml:condition="installed plone.app.contenttypes"
-        />
-  </configure>
-
-  <!--
-    We check for a subpackage of plone.app.blob to avoid false positives
-    due to code aliases in migration code
-  -->
-  <adapter
-      factory=".serializer.ATFileFieldSerializerWithBlobs"
-      zcml:condition="installed plone.app.blob.config"
-      />
-  <adapter
-      factory=".serializer.ATImageFieldSerializerWithBlobs"
-      zcml:condition="installed plone.app.blob.config"
-      />
-  <adapter
-      factory=".serializer.ATFileFieldSerializerWithBlobPaths"
-      zcml:condition="installed plone.app.blob.config"
-      />
-  <adapter
-      factory=".serializer.ATImageFieldSerializerWithBlobPaths"
-      zcml:condition="installed plone.app.blob.config"
       />
 
   <!-- Serializers -->

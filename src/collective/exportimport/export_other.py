@@ -10,7 +10,6 @@ from plone import api
 from plone.app.portlets.interfaces import IPortletTypeInterface
 from plone.app.redirector.interfaces import IRedirectionStorage
 from plone.app.textfield.value import RichTextValue
-from plone.app.uuid.utils import uuidToObject
 from plone.portlets.constants import CONTENT_TYPE_CATEGORY
 from plone.portlets.constants import CONTEXT_CATEGORY
 from plone.portlets.constants import GROUP_CATEGORY
@@ -26,6 +25,8 @@ from Products.CMFCore.interfaces import IContentish
 from Products.CMFCore.utils import getToolByName
 from Products.CMFPlone.interfaces import IPloneSiteRoot
 from Products.Five import BrowserView
+from z3c.relationfield import RelationValue
+from zc.relation.interfaces import ICatalog
 from zope.component import getMultiAdapter
 from zope.component import getUtilitiesFor
 from zope.component import getUtility
@@ -36,36 +37,6 @@ from zope.interface import providedBy
 import json
 import logging
 import os
-
-try:
-    get_version("Products.Archetypes")
-except PackageNotFoundError:
-    HAS_AT = False
-else:
-    HAS_AT = True
-
-try:
-    get_version("zc.relation")
-except PackageNotFoundError:
-    HAS_DX = False
-else:
-    HAS_DX = True
-
-try:
-    get_version("z3c.relationfield")
-except PackageNotFoundError:
-    RelationValue = None
-else:
-    from z3c.relationfield import RelationValue
-
-try:
-    pam_version = get_version("plone.app.multilingual")
-    if pam_version < "2.0.0":
-        IS_PAM_1 = True
-    else:
-        IS_PAM_1 = False
-except PackageNotFoundError:
-    IS_PAM_1 = False
 
 try:
     get_version("plone.app.discussion")
@@ -143,77 +114,40 @@ class ExportRelations(BaseExport):
     def get_all_references(self, debug=False, include_linkintegrity=False):
         results = []
 
-        if HAS_AT:
-            from Products.Archetypes.config import REFERENCE_CATALOG
+        # Get all data from zc.relation (relation_catalog)
+        relation_catalog = queryUtility(ICatalog)
+        if relation_catalog is None:
+            return results
 
-            # Archetypes
-            # Get all data from the reference_catalog if it exists
-            reference_catalog = getToolByName(self.context, REFERENCE_CATALOG, None)
-            if reference_catalog is not None:
-                ref_catalog = reference_catalog._catalog
-                for rid in ref_catalog.data:
-                    rel = ref_catalog[rid]
-                    if (
-                        not include_linkintegrity
-                        and rel.relationship == "isReferencing"
-                    ):
-                        continue
-                    source = uuidToObject(rel.sourceUID)
-                    target = uuidToObject(rel.targetUID)
-                    if not source or not target:
-                        continue
+        portal_catalog = getToolByName(self.context, "portal_catalog")
+        for rel in relation_catalog.findRelations():
+            if not include_linkintegrity and rel.from_attribute == "isReferencing":
+                continue
+            try:
+                rel_from_path_and_rel_to_path = rel.from_path and rel.to_path
+            except ValueError:
+                logger.exception("Cannot export relation %s, skipping", rel)
+                continue
+            if rel_from_path_and_rel_to_path:
+                from_brain = portal_catalog.unrestrictedSearchResults(
+                    path=dict(query=rel.from_path, depth=0),
+                )
+                to_brain = portal_catalog.unrestrictedSearchResults(
+                    path=dict(query=rel.to_path, depth=0),
+                )
+                if len(from_brain) > 0 and len(to_brain) > 0:
                     item = {
-                        "from_uuid": rel.sourceUID,
-                        "to_uuid": rel.targetUID,
-                        "relationship": rel.relationship,
+                        "from_uuid": from_brain[0].UID,
+                        "to_uuid": to_brain[0].UID,
+                        "relationship": rel.from_attribute,
                     }
                     if debug:
-                        item["from_path"] = source.absolute_url_path()
-                        item["to_path"] = target.absolute_url_path()
+                        item["from_path"] = from_brain[0].getPath()
+                        item["to_path"] = to_brain[0].getPath()
                     item = self.reference_hook(item)
                     if item is None:
                         continue
                     results.append(item)
-
-        if HAS_DX:
-            from zc.relation.interfaces import ICatalog
-
-            # Dexterity
-            # Get all data from zc.relation (relation_catalog)
-            relation_catalog = queryUtility(ICatalog)
-            if relation_catalog:
-                portal_catalog = getToolByName(self.context, "portal_catalog")
-                for rel in relation_catalog.findRelations():
-                    if (
-                        not include_linkintegrity
-                        and rel.from_attribute == "isReferencing"
-                    ):
-                        continue
-                    try:
-                        rel_from_path_and_rel_to_path = rel.from_path and rel.to_path
-                    except ValueError:
-                        logger.exception("Cannot export relation %s, skipping", rel)
-                        continue
-                    if rel_from_path_and_rel_to_path:
-                        from_brain = portal_catalog.unrestrictedSearchResults(
-                            path=dict(query=rel.from_path, depth=0),
-                        )
-                        to_brain = portal_catalog.unrestrictedSearchResults(
-                            path=dict(query=rel.to_path, depth=0),
-                        )
-                        if len(from_brain) > 0 and len(to_brain) > 0:
-                            item = {
-                                "from_uuid": from_brain[0].UID,
-                                "to_uuid": to_brain[0].UID,
-                                "relationship": rel.from_attribute,
-                            }
-                            if debug:
-                                item["from_path"] = from_brain[0].getPath()
-                                item["to_path"] = to_brain[0].getPath()
-                            item = self.reference_hook(item)
-                            if item is None:
-                                continue
-                            results.append(item)
 
         return results
 
@@ -355,51 +289,17 @@ class ExportTranslations(BaseExport):
         logger.info("Exported %s groups of translations", len(data))
         self.download(data)
 
-    def all_translations(self):  # noqa: C901
+    def all_translations(self):
         results = []
 
-        # Archetypes with LinguaPlone
-        if HAS_AT:
-            try:
-                get_version("Products.LinguaPlone")
-            except PackageNotFoundError:
-                HAS_LINGUAPLONE = False
-            else:
-                HAS_LINGUAPLONE = True
-
-            if HAS_LINGUAPLONE:
-                from Products.Archetypes.config import REFERENCE_CATALOG
-
-                # Get all data from the reference_catalog if it exists
-                reference_catalog = getToolByName(self.context, REFERENCE_CATALOG, None)
-                if reference_catalog is not None:
-                    for ref in reference_catalog(relationship="translationOf"):
-                        source = api.content.get(UID=ref.sourceUID)
-                        if not source:
-                            continue
-                        item = {}
-                        translations = source.getTranslations()
-                        for lang in translations:
-                            if not lang:
-                                continue
-                            uuid = IUUID(translations[lang][0], None)
-                            if uuid:
-                                item[lang] = uuid
-                        if len(item) < 2:
-                            continue
-                        results.append(item)
-
-        # Archetypes and Dexterity with plone.app.multilingual
+        # plone.app.multilingual
         portal_catalog = api.portal.get_tool("portal_catalog")
         if "TranslationGroup" not in portal_catalog.indexes():
             logger.debug("No index TranslationGroup (p.a.multilingual not installed)")
             return results
 
         for uid in portal_catalog.uniqueValuesFor("TranslationGroup"):
-            query = {"TranslationGroup": uid}
-            if IS_PAM_1:
-                query.update({"Language": "all"})
-            brains = portal_catalog(query)
+            brains = portal_catalog(TranslationGroup=uid)
 
             if len(brains) < 2:
                 # logger.info(u'Skipping...{} {}'.format(uid, brains))
@@ -724,7 +624,7 @@ def export_local_portlets(obj):
             values = {}
             for name in schema.names(all=True):
                 value = getattr(assignment, name, None)
-                if RelationValue is not None and isinstance(value, RelationValue):
+                if isinstance(value, RelationValue):
                     value = value.to_object.UID()
                 elif isinstance(value, RichTextValue):
                     value = {

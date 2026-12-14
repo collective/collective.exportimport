@@ -2,15 +2,16 @@ from Acquisition import aq_base
 from App.config import getConfiguration
 from collective.exportimport import _
 from collective.exportimport import config
-from collective.exportimport import get_version
-from collective.exportimport import PackageNotFoundError
 from collective.exportimport.interfaces import IBase64BlobsMarker
 from collective.exportimport.interfaces import IMigrationMarker
 from collective.exportimport.interfaces import IPathBlobsMarker
 from collective.exportimport.interfaces import IRawRichTextMarker
 from operator import itemgetter
 from plone import api
+from plone.app.contenttypes.interfaces import ICollection
 from plone.app.layout.viewlets.content import ContentHistoryViewlet
+from plone.dexterity.interfaces import IDexterityContent
+from plone.dexterity.utils import iterSchemata
 from plone.i18n.normalizer.interfaces import IIDNormalizer
 from plone.restapi.interfaces import ISerializeToJson
 from plone.restapi.serializer.converters import json_compatible
@@ -21,6 +22,8 @@ from Products.CMFPlone.interfaces.constrains import ISelectableConstrainTypes
 from Products.CMFPlone.utils import safe_unicode
 from Products.Five import BrowserView
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from z3c.relationfield.interfaces import IRelationChoice
+from z3c.relationfield.interfaces import IRelationList
 from zope.component import getMultiAdapter
 from zope.component import getUtility
 from zope.i18n import translate
@@ -33,56 +36,8 @@ import logging
 import os
 import tempfile
 
-try:
-    get_version("Products.Archetypes")
-except PackageNotFoundError:
-    ReferenceField = None
-    IBaseObject = None
-    HAS_AT = False
-else:
-    from Products.Archetypes.atapi import ReferenceField
-    from Products.Archetypes.interfaces import IBaseObject
-
-    HAS_AT = True
-
-try:
-    get_version("plone.dexterity")
-except PackageNotFoundError:
-    IDexterityContent = None
-    iterSchemata = None
-    HAS_DX = False
-else:
-    from plone.dexterity.interfaces import IDexterityContent
-    from plone.dexterity.utils import iterSchemata
-
-    HAS_DX = True
-
-try:
-    get_version("plone.app.contenttypes")
-except PackageNotFoundError:
-    ICollection = None
-    HAS_PAC = False
-else:
-    from plone.app.contenttypes.interfaces import ICollection
-
-    HAS_PAC = True
-
-try:
-    get_version("z3c.relationfield")
-except PackageNotFoundError:
-    IRelationChoice = None
-    IRelationList = None
-    HAS_RELATIONS = False
-else:
-    from z3c.relationfield.interfaces import IRelationChoice
-    from z3c.relationfield.interfaces import IRelationList
-
-    HAS_RELATIONS = True
-
-
 logger = logging.getLogger(__name__)
 
-_marker = object()
 
 # copied from plone.app.contenttypes inplace migration
 LISTING_VIEW_MAPPING = {  # OLD (AT and old DX) : NEW
@@ -395,7 +350,7 @@ class ExportContent(BrowserView):
                     item = serializer()
                 elif getattr(aq_base(obj), "isPrincipiaFolderish", False):
                     item = serializer(include_items=False)
-                elif HAS_PAC and ICollection.providedBy(obj):
+                elif ICollection.providedBy(obj):
                     item = serializer(include_items=False)
                 else:
                     item = serializer()
@@ -488,8 +443,7 @@ class ExportContent(BrowserView):
 
         1. Drop unused data
         2. Remove all relationfields (done with the serializer relationvalue_converter)
-        3. Change some default-fieldnames (AT to DX)
-        4. Fix view names on Folder, Collection, Topic CT's
+        3. Fix view names on Folder, Collection, Topic CT's
 
         """
         # 1. Drop unused data
@@ -502,11 +456,7 @@ class ExportContent(BrowserView):
         item.pop("locallyAllowedTypes", None)
 
         # 2. Remove all relationfields
-        if HAS_AT and IBaseObject.providedBy(obj):
-            for field in obj.schema.fields():
-                if isinstance(field, ReferenceField):
-                    item.pop(field.__name__, None)
-        elif HAS_DX and HAS_RELATIONS and IDexterityContent.providedBy(obj):
+        if IDexterityContent.providedBy(obj):
             for schema in iterSchemata(obj):
                 for name, field in getFields(schema).items():
                     if IRelationChoice.providedBy(field) or IRelationList.providedBy(
@@ -514,44 +464,21 @@ class ExportContent(BrowserView):
                     ):
                         item.pop(name, None)
 
-        # 3. Change default-fieldnames (AT to DX)
-        item = migrate_field(item, "excludeFromNav", "exclude_from_nav")
-        item = migrate_field(item, "allowDiscussion", "allow_discussion")
-        item = migrate_field(item, "subject", "subjects")
-
-        # Some Date fields
-        item = migrate_field(item, "expirationDate", "expires")
-        item = migrate_field(item, "effectiveDate", "effective")
-        item = migrate_field(item, "creation_date", "created")
-        item = migrate_field(item, "modification_date", "modified")
-
-        # Event fields
-        item = migrate_field(item, "startDate", "start")
-        item = migrate_field(item, "endDate", "end")
-        item = migrate_field(item, "openEnd", "open_end")
-        item = migrate_field(item, "eventUrl", "event_url")
         # url cannot be a empty string
         if item.get("event_url", None) == "":
             item["event_url"] = None
-        item = migrate_field(item, "wholeDay", "whole_day")
-        item = migrate_field(item, "contactEmail", "contact_email")
-        item = migrate_field(item, "contactName", "contact_name")
-        item = migrate_field(item, "contactPhone", "contact_phone")
 
-        # 4. Fix view names on Folders and Collection
+        # 3. Fix view names on Folders and Collection
         if self.safe_portal_type in ("collection", "topic", "folder"):
             old_layout = item.get("layout", "does_not_exist")
             if old_layout in LISTING_VIEW_MAPPING:
                 item["layout"] = LISTING_VIEW_MAPPING[old_layout]
 
         # The following fixes are happeing in other places:
-        # 5. Fix issue with AT Text fields
-        # This is done in the ATTextFieldSerializer
-
-        # 6. Fix collection-criteria
+        # 4. Fix collection-criteria
         # This is done during export and in @@fix_collection_queries
 
-        # 7. Fix image links and scales
+        # 5. Fix image links and scales
         # This is done in @@fix_html
 
         return item
@@ -614,7 +541,7 @@ class ExportContent(BrowserView):
             item_version = serializer(include_items=False, version=version_id)
             item_version = self.update_data_for_migration(item_version, obj)
             item["exportimport.versions"][version_id] = item_version
-            # inject metadata (missing for Archetypes content):
+            # inject metadata:
             comment = history_metadata.retrieve(version_id)["metadata"]["sys_metadata"][
                 "comment"
             ]
@@ -642,12 +569,6 @@ class ExportContent(BrowserView):
 def fix_portal_type(portal_type):
     normalizer = getUtility(IIDNormalizer)
     return normalizer.normalize(portal_type).replace("-", "")
-
-
-def migrate_field(item, old, new):
-    if item.get(old, _marker) is not _marker:
-        item[new] = item.pop(old)
-    return item
 
 
 def safe_bytes(value, encoding="utf-8"):

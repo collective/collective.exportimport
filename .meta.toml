@@ -14,15 +14,14 @@ requirements.txt
 """
 
 [pyproject]
-# openEnd: query range of the collection criteria (export_content.py, README)
+# openEnd: query range of the collection criteria (README)
 # archiv: German folder name in a README example
 codespell_ignores = "openend,archiv"
-# Optional imports, guarded by try/except or a version check: Archetypes and
-# Plone 4/5 packages on the sites exportimport exports from, and add-ons
+# Optional imports, guarded by try/except or a version check: add-ons
 # exportimport supports when they are installed.
 # plone.classicui: classic distribution for the dev instance
 # (scripts/create_site.py)
-dependencies_ignores = "['collective.relationhelpers', 'plone.app.blob', 'plone.app.discussion', 'plone.app.multilingual', 'plone.app.querystring', 'plone.app.versioningbehavior', 'plone.classicui', 'Products.Archetypes', 'Products.ATContentTypes', 'Products.LinguaPlone', 'Products.TALESField', 'z3c.relationfield', 'zc.relation']"
+dependencies_ignores = "['collective.relationhelpers', 'plone.app.discussion', 'plone.app.multilingual', 'plone.app.querystring', 'plone.app.versioningbehavior', 'plone.classicui']"
 dependencies_mappings = [
     "beautifulsoup4 = ['bs4']",
 ]

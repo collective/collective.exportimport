@@ -26,8 +26,14 @@ Changelog
   black, zpretty, codespell).
   [bsuttor]
 
-- Drop the ``hurry.filesize`` dependency: use ``plone.base.utils.human_readable_size``
-  for the large file and image log messages.
+- Drop the ``hurry.filesize`` dependency.
+  [bsuttor]
+
+- Breaking: remove Archetypes support (``Products.Archetypes`` does not run on
+  Python 3): the Archetypes field and ``ATTopic`` serializers, the ``ATTopic``
+  export view, the Archetypes relations and LinguaPlone translations exports,
+  and the Archetypes to Dexterity field renames of the migration option.
+  Use 1.x to export Archetypes content: 2.x still imports it.
   [bsuttor]
 
 - Fix importing revisions where the id of an object changed by always keeping the final id.
