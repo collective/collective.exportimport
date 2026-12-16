@@ -28,7 +28,7 @@ BACKEND_FOLDER=$(shell dirname $(realpath $(firstword $(MAKEFILE_LIST))))
 ifdef PLONE_VERSION
 PLONE_VERSION := $(PLONE_VERSION)
 else
-PLONE_VERSION := 6.2.3
+PLONE_VERSION := 6.2.4
 endif
 
 ifdef CI
@@ -135,7 +135,7 @@ i18n: $(BIN_FOLDER)/i18ndude ## Update locales
 
 # Tests
 .PHONY: test
-test: ## Run tests with Plone 6.2.3
+test: ## Run tests with Plone 6.2.4
 	@$(TOX) -e test
 
 .PHONY: test-coverage
