@@ -1,0 +1,14 @@
+# Generated from:
+# https://github.com/plone/meta/tree/2.x/src/plone/meta/default
+# See the inline comments on how to expand/tweak this configuration file
+version: 2
+updates:
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      # The auto-update workflow cannot change .github/workflows, so
+      # Dependabot still updates the actions there, once a month.
+      interval: "monthly"
+    cooldown:
+      default-days: 7

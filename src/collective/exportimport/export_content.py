@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 from Acquisition import aq_base
 from App.config import getConfiguration
 from collective.exportimport import _
@@ -9,7 +8,10 @@ from collective.exportimport.interfaces import IPathBlobsMarker
 from collective.exportimport.interfaces import IRawRichTextMarker
 from operator import itemgetter
 from plone import api
+from plone.app.contenttypes.interfaces import ICollection
 from plone.app.layout.viewlets.content import ContentHistoryViewlet
+from plone.dexterity.interfaces import IDexterityContent
+from plone.dexterity.utils import iterSchemata
 from plone.i18n.normalizer.interfaces import IIDNormalizer
 from plone.restapi.interfaces import ISerializeToJson
 from plone.restapi.serializer.converters import json_compatible
@@ -20,6 +22,8 @@ from Products.CMFPlone.interfaces.constrains import ISelectableConstrainTypes
 from Products.CMFPlone.utils import safe_unicode
 from Products.Five import BrowserView
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from z3c.relationfield.interfaces import IRelationChoice
+from z3c.relationfield.interfaces import IRelationList
 from zope.component import getMultiAdapter
 from zope.component import getUtility
 from zope.i18n import translate
@@ -30,60 +34,10 @@ from zope.schema import getFields
 import json
 import logging
 import os
-import pkg_resources
-import six
 import tempfile
-
-try:
-    pkg_resources.get_distribution("Products.Archetypes")
-except pkg_resources.DistributionNotFound:
-    ReferenceField = None
-    IBaseObject = None
-    HAS_AT = False
-else:
-    from Products.Archetypes.atapi import ReferenceField
-    from Products.Archetypes.interfaces import IBaseObject
-
-    HAS_AT = True
-
-try:
-    pkg_resources.get_distribution("plone.dexterity")
-except pkg_resources.DistributionNotFound:
-    IDexterityContent = None
-    iterSchemata = None
-    HAS_DX = False
-else:
-    from plone.dexterity.interfaces import IDexterityContent
-    from plone.dexterity.utils import iterSchemata
-
-    HAS_DX = True
-
-try:
-    pkg_resources.get_distribution("plone.app.contenttypes")
-except pkg_resources.DistributionNotFound:
-    ICollection = None
-    HAS_PAC = False
-else:
-    from plone.app.contenttypes.interfaces import ICollection
-
-    HAS_PAC = True
-
-try:
-    pkg_resources.get_distribution("z3c.relationfield")
-except pkg_resources.DistributionNotFound:
-    IRelationChoice = None
-    IRelationList = None
-    HAS_RELATIONS = False
-else:
-    from z3c.relationfield.interfaces import IRelationChoice
-    from z3c.relationfield.interfaces import IRelationList
-
-    HAS_RELATIONS = True
-
 
 logger = logging.getLogger(__name__)
 
-_marker = object()
 
 # copied from plone.app.contenttypes inplace migration
 LISTING_VIEW_MAPPING = {  # OLD (AT and old DX) : NEW
@@ -142,7 +96,7 @@ class ExportContent(BrowserView):
 
         self.depth = int(depth)
         self.depth_options = (
-            ("-1", _(u"unlimited")),
+            ("-1", _("unlimited")),
             ("0", "0"),
             ("1", "1"),
             ("2", "2"),
@@ -157,9 +111,9 @@ class ExportContent(BrowserView):
         )
         self.include_blobs = int(include_blobs)
         self.include_blobs_options = (
-            ("0", _(u"as download urls")),
-            ("1", _(u"as base-64 encoded strings")),
-            ("2", _(u"as blob paths")),
+            ("0", _("as download urls")),
+            ("1", _("as base-64 encoded strings")),
+            ("2", _("as blob paths")),
         )
         self.include_revisions = include_revisions
         self.write_errors = write_errors or self.request.form.get("write_errors")
@@ -171,7 +125,7 @@ class ExportContent(BrowserView):
 
         if not self.portal_type:
             api.portal.show_message(
-                _(u"Select at least one type to export"), self.request
+                _("Select at least one type to export"), self.request
             )
             return self.template()
 
@@ -197,7 +151,7 @@ class ExportContent(BrowserView):
                 filename = self.portal_type[0]
             else:
                 filename = self.path.split("/")[-1]
-            filename = "{}.json".format(filename)
+            filename = f"{filename}.json"
 
         self.errors = []
         content_generator = self.export_content()
@@ -223,7 +177,7 @@ class ExportContent(BrowserView):
 
             self.start()
             for number, datum in enumerate(content_generator, start=1):
-                filename = "{}.json".format(number)
+                filename = f"{number}.json"
                 filepath = os.path.join(directory, filename)
                 with open(filepath, "w") as f:
                     json.dump(datum, f, sort_keys=True, indent=4)
@@ -232,7 +186,7 @@ class ExportContent(BrowserView):
                     errors = {"unexported_paths": self.errors}
                     with open(os.path.join(directory, "errors.json"), "w") as f:
                         json.dump(errors, f, indent=4)
-            msg = _(u"Exported {} items ({}) to {} with {} errors").format(
+            msg = _("Exported {} items ({}) to {} with {} errors").format(
                 number, ", ".join(self.portal_type), directory, len(self.errors)
             )
             logger.info(msg)
@@ -271,7 +225,7 @@ class ExportContent(BrowserView):
                         errors = {"unexported_paths": self.errors}
                         json.dump(errors, f, indent=4)
                     f.write("]")
-            msg = _(u"Exported {} items ({}) as {} to {} with {} errors").format(
+            msg = _("Exported {} items ({}) as {} to {} with {} errors").format(
                 number,
                 ", ".join(self.portal_type),
                 filename,
@@ -305,7 +259,7 @@ class ExportContent(BrowserView):
                         errors = {"unexported_paths": self.errors}
                         json.dump(errors, f, indent=4)
                     f.write("]")
-                msg = _(u"Exported {} {} with {} errors").format(
+                msg = _("Exported {} {} with {} errors").format(
                     number, self.portal_type, len(self.errors)
                 )
                 logger.info(msg)
@@ -315,7 +269,7 @@ class ExportContent(BrowserView):
                 response.setHeader("content-length", f.tell())
                 response.setHeader(
                     "content-disposition",
-                    'attachment; filename="{0}"'.format(filename),
+                    f'attachment; filename="{filename}"',
                 )
                 if self.include_blobs == 1:
                     # remove marker interface
@@ -355,7 +309,7 @@ class ExportContent(BrowserView):
         query = self.build_query()
         catalog = api.portal.get_tool("portal_catalog")
         brains = catalog.unrestrictedSearchResults(**query)
-        logger.info(u"Exporting {} {}".format(len(brains), self.portal_type))
+        logger.info(f"Exporting {len(brains)} {self.portal_type}")
 
         # Override richtext serializer to export links using resolveuid/xxx
         alsoProvides(self.request, IRawRichTextMarker)
@@ -373,16 +327,16 @@ class ExportContent(BrowserView):
                 continue
 
             if not index % 100:
-                logger.info(u"Handled {} items...".format(index))
+                logger.info(f"Handled {index} items...")
             try:
                 obj = brain.getObject()
             except Exception:
-                msg = u"Error getting brain {}".format(brain.getPath())
+                msg = f"Error getting brain {brain.getPath()}"
                 self.errors.append({"path": None, "message": msg})
                 logger.exception(msg, exc_info=True)
                 continue
             if obj is None:
-                msg = u"brain.getObject() is None {}".format(brain.getPath())
+                msg = f"brain.getObject() is None {brain.getPath()}"
                 logger.error(msg)
                 self.errors.append({"path": None, "message": msg})
                 continue
@@ -396,7 +350,7 @@ class ExportContent(BrowserView):
                     item = serializer()
                 elif getattr(aq_base(obj), "isPrincipiaFolderish", False):
                     item = serializer(include_items=False)
-                elif HAS_PAC and ICollection.providedBy(obj):
+                elif ICollection.providedBy(obj):
                     item = serializer(include_items=False)
                 else:
                     item = serializer()
@@ -404,7 +358,7 @@ class ExportContent(BrowserView):
 
                 yield item
             except Exception:
-                msg = u"Error exporting {}".format(obj.absolute_url())
+                msg = f"Error exporting {obj.absolute_url()}"
                 self.errors.append({"path": obj.absolute_url(), "message": msg})
                 logger.exception(msg, exc_info=True)
 
@@ -458,12 +412,12 @@ class ExportContent(BrowserView):
 
         item = self.global_dict_hook(item, obj)
         if not item:
-            logger.info(u"Skipping %s", obj.absolute_url())
+            logger.info("Skipping %s", obj.absolute_url())
             return
 
         item = self.custom_dict_hook(item, obj)
         if not item:
-            logger.info(u"Skipping %s", obj.absolute_url())
+            logger.info("Skipping %s", obj.absolute_url())
             return
 
         return item
@@ -479,18 +433,17 @@ class ExportContent(BrowserView):
         Use this to modify or skip the serialized data by type.
         Return a dict or None if you want to skip this particular object.
         """
-        hook = getattr(self, "dict_hook_{}".format(self.safe_portal_type), None)
+        hook = getattr(self, f"dict_hook_{self.safe_portal_type}", None)
         if hook and callable(hook):
             item = hook(item, obj)
         return item
 
     def update_data_for_migration(self, item, obj):
-        """Update serialized data to optimze use for migrations.
+        """Update serialized data to optimize use for migrations.
 
         1. Drop unused data
         2. Remove all relationfields (done with the serializer relationvalue_converter)
-        3. Change some default-fieldnames (AT to DX)
-        4. Fix view names on Folder, Collection, Topic CT's
+        3. Fix view names on Folder, Collection, Topic CT's
 
         """
         # 1. Drop unused data
@@ -503,11 +456,7 @@ class ExportContent(BrowserView):
         item.pop("locallyAllowedTypes", None)
 
         # 2. Remove all relationfields
-        if HAS_AT and IBaseObject.providedBy(obj):
-            for field in obj.schema.fields():
-                if isinstance(field, ReferenceField):
-                    item.pop(field.__name__, None)
-        elif HAS_DX and HAS_RELATIONS and IDexterityContent.providedBy(obj):
+        if IDexterityContent.providedBy(obj):
             for schema in iterSchemata(obj):
                 for name, field in getFields(schema).items():
                     if IRelationChoice.providedBy(field) or IRelationList.providedBy(
@@ -515,44 +464,21 @@ class ExportContent(BrowserView):
                     ):
                         item.pop(name, None)
 
-        # 3. Change default-fieldnames (AT to DX)
-        item = migrate_field(item, "excludeFromNav", "exclude_from_nav")
-        item = migrate_field(item, "allowDiscussion", "allow_discussion")
-        item = migrate_field(item, "subject", "subjects")
-
-        # Some Date fields
-        item = migrate_field(item, "expirationDate", "expires")
-        item = migrate_field(item, "effectiveDate", "effective")
-        item = migrate_field(item, "creation_date", "created")
-        item = migrate_field(item, "modification_date", "modified")
-
-        # Event fields
-        item = migrate_field(item, "startDate", "start")
-        item = migrate_field(item, "endDate", "end")
-        item = migrate_field(item, "openEnd", "open_end")
-        item = migrate_field(item, "eventUrl", "event_url")
         # url cannot be a empty string
         if item.get("event_url", None) == "":
             item["event_url"] = None
-        item = migrate_field(item, "wholeDay", "whole_day")
-        item = migrate_field(item, "contactEmail", "contact_email")
-        item = migrate_field(item, "contactName", "contact_name")
-        item = migrate_field(item, "contactPhone", "contact_phone")
 
-        # 4. Fix view names on Folders and Collection
+        # 3. Fix view names on Folders and Collection
         if self.safe_portal_type in ("collection", "topic", "folder"):
             old_layout = item.get("layout", "does_not_exist")
             if old_layout in LISTING_VIEW_MAPPING:
                 item["layout"] = LISTING_VIEW_MAPPING[old_layout]
 
         # The following fixes are happeing in other places:
-        # 5. Fix issue with AT Text fields
-        # This is done in the ATTextFieldSerializer
-
-        # 6. Fix collection-criteria
+        # 4. Fix collection-criteria
         # This is done during export and in @@fix_collection_queries
 
-        # 7. Fix image links and scales
+        # 5. Fix image links and scales
         # This is done in @@fix_html
 
         return item
@@ -602,7 +528,7 @@ class ExportContent(BrowserView):
         content_history_viewlet.site_url = ""
         try:
             full_history = content_history_viewlet.fullHistory() or []
-        except:
+        except Exception:
             logger.info("Could not get history for %s", item["@id"], exc_info=True)
             full_history = []
         history = [i for i in full_history if i["type"] == "versioning"]
@@ -615,7 +541,7 @@ class ExportContent(BrowserView):
             item_version = serializer(include_items=False, version=version_id)
             item_version = self.update_data_for_migration(item_version, obj)
             item["exportimport.versions"][version_id] = item_version
-            # inject metadata (missing for Archetypes content):
+            # inject metadata:
             comment = history_metadata.retrieve(version_id)["metadata"]["sys_metadata"][
                 "comment"
             ]
@@ -645,14 +571,8 @@ def fix_portal_type(portal_type):
     return normalizer.normalize(portal_type).replace("-", "")
 
 
-def migrate_field(item, old, new):
-    if item.get(old, _marker) is not _marker:
-        item[new] = item.pop(old)
-    return item
-
-
 def safe_bytes(value, encoding="utf-8"):
     """Convert text to bytes of the specified encoding."""
-    if isinstance(value, six.text_type):
+    if isinstance(value, str):
         value = value.encode(encoding)
     return value

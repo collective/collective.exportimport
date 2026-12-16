@@ -1,15 +1,15 @@
-# -*- coding: utf-8 -*-
 from Acquisition import aq_base
 from App.config import getConfiguration
 from collective.exportimport import _
 from collective.exportimport import config
+from collective.exportimport import get_version
+from collective.exportimport import PackageNotFoundError
 from OFS.interfaces import IOrderedContainer
 from operator import itemgetter
 from plone import api
 from plone.app.portlets.interfaces import IPortletTypeInterface
 from plone.app.redirector.interfaces import IRedirectionStorage
 from plone.app.textfield.value import RichTextValue
-from plone.app.uuid.utils import uuidToObject
 from plone.portlets.constants import CONTENT_TYPE_CATEGORY
 from plone.portlets.constants import CONTEXT_CATEGORY
 from plone.portlets.constants import GROUP_CATEGORY
@@ -25,6 +25,8 @@ from Products.CMFCore.interfaces import IContentish
 from Products.CMFCore.utils import getToolByName
 from Products.CMFPlone.interfaces import IPloneSiteRoot
 from Products.Five import BrowserView
+from z3c.relationfield import RelationValue
+from zc.relation.interfaces import ICatalog
 from zope.component import getMultiAdapter
 from zope.component import getUtilitiesFor
 from zope.component import getUtility
@@ -35,42 +37,10 @@ from zope.interface import providedBy
 import json
 import logging
 import os
-import pkg_resources
-import six
 
 try:
-    pkg_resources.get_distribution("Products.Archetypes")
-except pkg_resources.DistributionNotFound:
-    HAS_AT = False
-else:
-    HAS_AT = True
-
-try:
-    pkg_resources.get_distribution("zc.relation")
-except pkg_resources.DistributionNotFound:
-    HAS_DX = False
-else:
-    HAS_DX = True
-
-try:
-    pkg_resources.get_distribution("z3c.relationfield")
-except pkg_resources.DistributionNotFound:
-    RelationValue = None
-else:
-    from z3c.relationfield import RelationValue
-
-try:
-    pam_version = pkg_resources.get_distribution("plone.app.multilingual")
-    if pam_version.version < "2.0.0":
-        IS_PAM_1 = True
-    else:
-        IS_PAM_1 = False
-except pkg_resources.DistributionNotFound:
-    IS_PAM_1 = False
-
-try:
-    pkg_resources.get_distribution("plone.app.discussion")
-except pkg_resources.DistributionNotFound:
+    get_version("plone.app.discussion")
+except PackageNotFoundError:
     HAS_DISCUSSION = False
     IConversation = None
 else:
@@ -89,9 +59,9 @@ class BaseExport(BrowserView):
     def download(self, data):
         filename = self.request.form.get("filename")
         if not filename:
-            filename = u"{}.json".format(self.__name__)
+            filename = f"{self.__name__}.json"
         if not data:
-            msg = _(u"No data to export for {}").format(self.__name__)
+            msg = _("No data to export for {}").format(self.__name__)
             logger.info(msg)
             api.portal.show_message(msg, self.request)
             return self.request.response.redirect(self.request["ACTUAL_URL"])
@@ -108,7 +78,7 @@ class BaseExport(BrowserView):
             filepath = os.path.join(directory, filename)
             with open(filepath, "w") as f:
                 json.dump(data, f, sort_keys=True, indent=4)
-            msg = _(u"Exported to {}").format(filepath)
+            msg = _("Exported to {}").format(filepath)
             logger.info(msg)
             api.portal.show_message(msg, self.request)
             return self.request.response.redirect(self.request["ACTUAL_URL"])
@@ -121,7 +91,7 @@ class BaseExport(BrowserView):
             response.setHeader("content-length", len(data))
             response.setHeader(
                 "content-disposition",
-                'attachment; filename="{0}"'.format(filename),
+                f'attachment; filename="{filename}"',
             )
             return response.write(data)
 
@@ -132,89 +102,52 @@ class ExportRelations(BaseExport):
     def __call__(
         self, download_to_server=False, debug=False, include_linkintegrity=False
     ):
-        self.title = _(u"Export relations")
+        self.title = _("Export relations")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
-        logger.info(u"Exporting relations...")
+        logger.info("Exporting relations...")
         data = self.get_all_references(debug, include_linkintegrity)
-        logger.info(u"Exported %s relations", len(data))
+        logger.info("Exported %s relations", len(data))
         self.download(data)
 
     def get_all_references(self, debug=False, include_linkintegrity=False):
         results = []
 
-        if HAS_AT:
-            from Products.Archetypes.config import REFERENCE_CATALOG
+        # Get all data from zc.relation (relation_catalog)
+        relation_catalog = queryUtility(ICatalog)
+        if relation_catalog is None:
+            return results
 
-            # Archetypes
-            # Get all data from the reference_catalog if it exists
-            reference_catalog = getToolByName(self.context, REFERENCE_CATALOG, None)
-            if reference_catalog is not None:
-                ref_catalog = reference_catalog._catalog
-                for rid in ref_catalog.data:
-                    rel = ref_catalog[rid]
-                    if (
-                        not include_linkintegrity
-                        and rel.relationship == "isReferencing"
-                    ):
-                        continue
-                    source = uuidToObject(rel.sourceUID)
-                    target = uuidToObject(rel.targetUID)
-                    if not source or not target:
-                        continue
+        portal_catalog = getToolByName(self.context, "portal_catalog")
+        for rel in relation_catalog.findRelations():
+            if not include_linkintegrity and rel.from_attribute == "isReferencing":
+                continue
+            try:
+                rel_from_path_and_rel_to_path = rel.from_path and rel.to_path
+            except ValueError:
+                logger.exception("Cannot export relation %s, skipping", rel)
+                continue
+            if rel_from_path_and_rel_to_path:
+                from_brain = portal_catalog.unrestrictedSearchResults(
+                    path=dict(query=rel.from_path, depth=0),
+                )
+                to_brain = portal_catalog.unrestrictedSearchResults(
+                    path=dict(query=rel.to_path, depth=0),
+                )
+                if len(from_brain) > 0 and len(to_brain) > 0:
                     item = {
-                        "from_uuid": rel.sourceUID,
-                        "to_uuid": rel.targetUID,
-                        "relationship": rel.relationship,
+                        "from_uuid": from_brain[0].UID,
+                        "to_uuid": to_brain[0].UID,
+                        "relationship": rel.from_attribute,
                     }
                     if debug:
-                        item["from_path"] = source.absolute_url_path()
-                        item["to_path"] = target.absolute_url_path()
+                        item["from_path"] = from_brain[0].getPath()
+                        item["to_path"] = to_brain[0].getPath()
                     item = self.reference_hook(item)
                     if item is None:
                         continue
                     results.append(item)
-
-        if HAS_DX:
-            from zc.relation.interfaces import ICatalog
-
-            # Dexterity
-            # Get all data from zc.relation (relation_catalog)
-            relation_catalog = queryUtility(ICatalog)
-            if relation_catalog:
-                portal_catalog = getToolByName(self.context, "portal_catalog")
-                for rel in relation_catalog.findRelations():
-                    if (
-                        not include_linkintegrity
-                        and rel.from_attribute == "isReferencing"
-                    ):
-                        continue
-                    try:
-                        rel_from_path_and_rel_to_path = rel.from_path and rel.to_path
-                    except ValueError:
-                        logger.exception("Cannot export relation %s, skipping", rel)
-                        continue
-                    if rel_from_path_and_rel_to_path:
-                        from_brain = portal_catalog.unrestrictedSearchResults(
-                            path=dict(query=rel.from_path, depth=0),
-                        )
-                        to_brain = portal_catalog.unrestrictedSearchResults(
-                            path=dict(query=rel.to_path, depth=0),
-                        )
-                        if len(from_brain) > 0 and len(to_brain) > 0:
-                            item = {
-                                "from_uuid": from_brain[0].UID,
-                                "to_uuid": to_brain[0].UID,
-                                "relationship": rel.from_attribute,
-                            }
-                            if debug:
-                                item["from_path"] = from_brain[0].getPath()
-                                item["to_path"] = to_brain[0].getPath()
-                            item = self.reference_hook(item)
-                            if item is None:
-                                continue
-                            results.append(item)
 
         return results
 
@@ -240,9 +173,9 @@ class ExportMembers(BaseExport):
     AUTO_ROLES = ["Authenticated"]
 
     def __init__(self, context, request):
-        super(ExportMembers, self).__init__(context, request)
+        super().__init__(context, request)
         self.pms = api.portal.get_tool("portal_membership")
-        self.title = _(u"Export members, groups and roles")
+        self.title = _("Export members, groups and roles")
         self.group_roles = {}
 
     def __call__(self, download_to_server=False):
@@ -251,10 +184,10 @@ class ExportMembers(BaseExport):
             return self.index()
 
         data = {}
-        logger.info(u"Exporting groups and users...")
+        logger.info("Exporting groups and users...")
         data["groups"] = self.export_groups()
-        data["members"] = [i for i in self.export_members()]
-        msg = u"Exported {} groups and {} members".format(
+        data["members"] = [*self.export_members()]
+        msg = "Exported {} groups and {} members".format(
             len(data["groups"]), len(data["members"])
         )
         logger.info(msg)
@@ -285,7 +218,7 @@ class ExportMembers(BaseExport):
     def export_members(self):
         pg = api.portal.get_tool("portal_groups")
         acl = api.portal.get_tool("acl_users")
-        gids = set([item["id"] for item in acl.searchGroups()])
+        gids = {item["id"] for item in acl.searchGroups()}
         for gid in gids:
             self.group_roles[gid] = pg.getGroupById(gid).getRoles()
         return self._getUsersInfos()
@@ -302,7 +235,7 @@ class ExportMembers(BaseExport):
         users = acl.source_users
         passwords = users._user_passwords
         password = passwords.get(userId, "")
-        if six.PY3 and isinstance(password, bytes):
+        if isinstance(password, bytes):
             # bytes are not json serializable.
             # Happens at least in the tests.
             password = password.decode("utf-8")
@@ -346,61 +279,27 @@ class ExportTranslations(BaseExport):
     DROP_PATH = []
 
     def __call__(self, download_to_server=False):
-        self.title = _(u"Export translations")
+        self.title = _("Export translations")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
 
-        logger.info(u"Exporting translations...")
+        logger.info("Exporting translations...")
         data = self.all_translations()
-        logger.info(u"Exported %s groups of translations", len(data))
+        logger.info("Exported %s groups of translations", len(data))
         self.download(data)
 
-    def all_translations(self):  # noqa: C901
+    def all_translations(self):
         results = []
 
-        # Archetypes with LinguaPlone
-        if HAS_AT:
-            try:
-                pkg_resources.get_distribution("Products.LinguaPlone")
-            except pkg_resources.DistributionNotFound:
-                HAS_LINGUAPLONE = False
-            else:
-                HAS_LINGUAPLONE = True
-
-            if HAS_LINGUAPLONE:
-                from Products.Archetypes.config import REFERENCE_CATALOG
-
-                # Get all data from the reference_catalog if it exists
-                reference_catalog = getToolByName(self.context, REFERENCE_CATALOG, None)
-                if reference_catalog is not None:
-                    for ref in reference_catalog(relationship="translationOf"):
-                        source = api.content.get(UID=ref.sourceUID)
-                        if not source:
-                            continue
-                        item = {}
-                        translations = source.getTranslations()
-                        for lang in translations:
-                            if not lang:
-                                continue
-                            uuid = IUUID(translations[lang][0], None)
-                            if uuid:
-                                item[lang] = uuid
-                        if len(item) < 2:
-                            continue
-                        results.append(item)
-
-        # Archetypes and Dexterity with plone.app.multilingual
+        # plone.app.multilingual
         portal_catalog = api.portal.get_tool("portal_catalog")
         if "TranslationGroup" not in portal_catalog.indexes():
-            logger.debug(u"No index TranslationGroup (p.a.multilingual not installed)")
+            logger.debug("No index TranslationGroup (p.a.multilingual not installed)")
             return results
 
         for uid in portal_catalog.uniqueValuesFor("TranslationGroup"):
-            query = {"TranslationGroup": uid}
-            if IS_PAM_1:
-                query.update({"Language": "all"})
-            brains = portal_catalog(query)
+            brains = portal_catalog(TranslationGroup=uid)
 
             if len(brains) < 2:
                 # logger.info(u'Skipping...{} {}'.format(uid, brains))
@@ -413,7 +312,7 @@ class ExportTranslations(BaseExport):
                         skip = True
                 if not skip and brain.Language in item:
                     logger.info(
-                        u"Duplicate language for {}: {}".format(
+                        "Duplicate language for {}: {}".format(
                             uid, [i.getPath() for i in brains]
                         )
                     )
@@ -428,14 +327,14 @@ class ExportLocalRoles(BaseExport):
     """Export all local roles"""
 
     def __call__(self, download_to_server=False):
-        self.title = _(u"Export local roles")
+        self.title = _("Export local roles")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
 
-        logger.info(u"Exporting local roles...")
+        logger.info("Exporting local roles...")
         data = self.all_localroles()
-        logger.info(u"Exported local roles for %s items", len(data))
+        logger.info("Exported local roles for %s items", len(data))
         self.download(data)
 
     def all_localroles(self):
@@ -485,14 +384,14 @@ class ExportOrdering(BaseExport):
     """Export all local roles"""
 
     def __call__(self, download_to_server=False):
-        self.title = _(u"Export ordering")
+        self.title = _("Export ordering")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
 
-        logger.info(u"Exporting positions in parent...")
+        logger.info("Exporting positions in parent...")
         data = self.all_orders()
-        logger.info(u"Exported %s positions in parent", len(data))
+        logger.info("Exported %s positions in parent", len(data))
         self.download(data)
 
     def all_orders(self):
@@ -521,14 +420,14 @@ class ExportDefaultPages(BaseExport):
     """Export all default_page settings."""
 
     def __call__(self, download_to_server=False):
-        self.title = _(u"Export default pages")
+        self.title = _("Export default pages")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
 
-        logger.info(u"Exporting default pages...")
+        logger.info("Exporting default pages...")
         data = self.all_default_pages()
-        logger.info(u"Exported %s default pages", len(data))
+        logger.info("Exported %s default pages", len(data))
         self.download(data)
 
     def all_default_pages(self):
@@ -540,10 +439,10 @@ class ExportDefaultPages(BaseExport):
             try:
                 obj = brain.getObject()
             except Exception:
-                logger.info(u"Error getting obj for %s", brain.getURL(), exc_info=True)
+                logger.info("Error getting obj for %s", brain.getURL(), exc_info=True)
                 continue
             if obj is None:
-                logger.error(u"brain.getObject() is None %s", brain.getPath())
+                logger.error("brain.getObject() is None %s", brain.getPath())
                 continue
             if IPloneSiteRoot.providedBy(obj):
                 # Site root is handled below (in Plone 6 it is returned by a catalog search)
@@ -553,7 +452,7 @@ class ExportDefaultPages(BaseExport):
                 data = self.get_default_page_info(obj)
             except Exception:
                 logger.info(
-                    u"Error exporting default_page for %s",
+                    "Error exporting default_page for %s",
                     obj.absolute_url(),
                     exc_info=True,
                 )
@@ -570,7 +469,7 @@ class ExportDefaultPages(BaseExport):
                 data["uuid"] = config.SITE_ROOT
                 results.append(data)
         except Exception:
-            logger.info(u"Error exporting default_page for portal", exc_info=True)
+            logger.info("Error exporting default_page for portal", exc_info=True)
 
         return results
 
@@ -602,14 +501,14 @@ if HAS_DISCUSSION:  # noqa: C901
 
     class ExportDiscussion(BaseExport):
         def __call__(self, download_to_server=False):
-            self.title = _(u"Export comments")
+            self.title = _("Export comments")
             self.download_to_server = download_to_server
             if not self.request.form.get("form.submitted", False):
                 return self.index()
 
-            logger.info(u"Exporting discussions...")
+            logger.info("Exporting discussions...")
             data = self.all_discussions()
-            logger.info(u"Exported %s discussions", len(data))
+            logger.info("Exported %s discussions", len(data))
             self.download(data)
 
         def all_discussions(self):
@@ -622,7 +521,7 @@ if HAS_DISCUSSION:  # noqa: C901
                 try:
                     obj = brain.getObject()
                     if obj is None:
-                        logger.error(u"brain.getObject() is None %s", brain.getPath())
+                        logger.error("brain.getObject() is None %s", brain.getPath())
                         continue
                     conversation = IConversation(obj, None)
                     if not conversation:
@@ -643,14 +542,14 @@ if HAS_DISCUSSION:  # noqa: C901
 
 class ExportPortlets(BaseExport):
     def __call__(self, download_to_server=False):
-        self.title = _(u"Export portlets")
+        self.title = _("Export portlets")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
 
-        logger.info(u"Exporting portlets...")
+        logger.info("Exporting portlets...")
         data = self.all_portlets()
-        logger.info(u"Exported info for %s items with portlets", len(data))
+        logger.info("Exported info for %s items with portlets", len(data))
         self.download(data)
 
     def all_portlets(self):
@@ -725,7 +624,7 @@ def export_local_portlets(obj):
             values = {}
             for name in schema.names(all=True):
                 value = getattr(assignment, name, None)
-                if RelationValue is not None and isinstance(value, RelationValue):
+                if isinstance(value, RelationValue):
                     value = value.to_object.UID()
                 elif isinstance(value, RichTextValue):
                     value = {
@@ -760,9 +659,9 @@ def export_portlets_blacklist(obj):
             obj_results = {}
             status = assignable.getBlacklistStatus(category)
             if status is True:
-                obj_results["status"] = u"block"
+                obj_results["status"] = "block"
             elif status is False:
-                obj_results["status"] = u"show"
+                obj_results["status"] = "show"
 
             if obj_results:
                 obj_results["manager"] = manager_name
@@ -773,7 +672,7 @@ def export_portlets_blacklist(obj):
 
 def safe_bytes(value, encoding="utf-8"):
     """Convert text to bytes of the specified encoding."""
-    if isinstance(value, six.text_type):
+    if isinstance(value, str):
         value = value.encode(encoding)
     return value
 
@@ -797,12 +696,12 @@ def export_plone_redirects():
 
 class ExportRedirects(BaseExport):
     def __call__(self, download_to_server=False):
-        self.title = _(u"Export redirects")
+        self.title = _("Export redirects")
         self.download_to_server = download_to_server
         if not self.request.form.get("form.submitted", False):
             return self.index()
 
-        logger.info(u"Exporting redirects...")
+        logger.info("Exporting redirects...")
         data = export_plone_redirects()
-        logger.info(u"Exported %s redirects", len(data))
+        logger.info("Exported %s redirects", len(data))
         self.download(data)
