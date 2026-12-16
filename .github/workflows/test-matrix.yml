@@ -21,7 +21,7 @@ jobs:
         config:
         # [Python version, visual name, tox env]
         - ["3.14", "6.2 on py3.14", "py314-plone62"]
-        - ["3.10", "6.2 on py3.10", "py310-plone62"]
+        - ["3.11", "6.2 on py3.11", "py311-plone62"]
         - ["3.13", "6.1 on py3.13", "py313-plone61"]
         - ["3.10", "6.1 on py3.10", "py310-plone61"]
 
@@ -33,13 +33,8 @@ jobs:
       with:
         persist-credentials: false
     - name: Install uv + caching
-      uses: astral-sh/setup-uv@v10.3.0
+      uses: plone/meta/.github/actions/setup_uv@2.x
       with:
-        enable-cache: true
-        cache-dependency-glob: |
-          setup.*
-          tox.ini
-          pyproject.toml
         python-version: ${{ matrix.config[0] }}
 
 ##
