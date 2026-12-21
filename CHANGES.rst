@@ -5,6 +5,13 @@ Changelog
 1.17 (unreleased)
 -----------------
 
+- Mark the request with our marker interfaces before its browser layers, not
+  after them: so our serializers and deserializers win over those that add-ons
+  register for their own browser layer. For example, when an add-on had its own
+  serializer for image or file fields, exports with blobs had download urls
+  instead of base64 data or blob paths.
+  [mamico]
+
 - Fix importing revisions where the id of an object changed by always keeping the final id.
   [pbauer]
 
