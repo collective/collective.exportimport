@@ -16,6 +16,7 @@ from zope.component import createObject
 from zope.component import getUtility
 from zope.intid.interfaces import IIntIds
 from zope.lifecycleevent import modified
+from zope.publisher.interfaces.browser import IDefaultBrowserLayer
 
 import json
 import os
@@ -50,6 +51,14 @@ def write(self, data):
     """
     self._orig_write(data)
     DATA.append(data)
+
+
+class IAddonLayer(IDefaultBrowserLayer):
+    """Browser layer of an add-on that has its own file field serializer."""
+
+
+def addon_file_serializer(field, context, request):
+    return lambda: {"download": "serialized by the add-on"}
 
 
 class TestExport(unittest.TestCase):
@@ -812,6 +821,57 @@ class TestExport(unittest.TestCase):
         self.assertEqual(info["file"]["filename"], "file.pdf")
         self.assertTrue(info["file"]["data"].startswith("JVBERi0xLjQKJcOkw7zDtsOf"))
         self.assertEqual(info["file"]["encoding"], "base64")
+
+    def export_portal_type(self, portal_type, include_blobs):
+        """Export the content of a portal_type, return the exported data."""
+        browser = self.open_page("@@export_content")
+        browser.getControl(name="include_blobs").value = [str(include_blobs)]
+        browser.getControl(name="portal_type").value = [portal_type]
+        try:
+            # Plone 5.2
+            browser.getForm(action="@@export_content").submit(name="submit")
+        except LookupError:
+            # Plone 5.1 and lower
+            browser.getForm(index=1).submit()
+        return json.loads(browser.contents or DATA[-1])
+
+    def test_export_blob_as_base64_with_addon_serializer(self):
+        # Our serializers win over those an add-on registers for its browser
+        # layer, which plone.browserlayer sets on the request before our view
+        # sets its marker interfaces.
+        from plone.browserlayer.utils import register_layer
+        from plone.dexterity.interfaces import IDexterityContent
+        from plone.namedfile.file import NamedBlobFile
+        from plone.namedfile.interfaces import INamedFileField
+        from plone.restapi.interfaces import IFieldSerializer
+        from zope.component import getGlobalSiteManager
+
+        app = self.layer["app"]
+        portal = self.layer["portal"]
+        login(app, SITE_OWNER_NAME)
+        register_layer(IAddonLayer, "collective.exportimport.tests.addon")
+        required = (INamedFileField, IDexterityContent, IAddonLayer)
+        gsm = getGlobalSiteManager()
+        gsm.registerAdapter(addon_file_serializer, required, IFieldSerializer)
+        self.addCleanup(
+            gsm.unregisterAdapter, addon_file_serializer, required, IFieldSerializer
+        )
+        file1 = api.content.create(
+            container=portal,
+            type="File",
+            id="file1",
+            title=u"File 1",
+        )
+        file1.file = NamedBlobFile(data=b"some data", filename=u"file.txt")
+        transaction.commit()
+
+        # Without blobs, the serializer of the add-on is used.
+        data = self.export_portal_type("File", include_blobs=0)
+        self.assertEqual(data[0]["file"], {"download": "serialized by the add-on"})
+
+        data = self.export_portal_type("File", include_blobs=1)
+        self.assertEqual(data[0]["file"]["data"], "c29tZSBkYXRh")
+        self.assertEqual(data[0]["file"]["encoding"], "base64")
 
     def test_export_blob_as_download_urls(self):
         # First create some content with blobs.

@@ -3,6 +3,7 @@ from Acquisition import aq_base
 from App.config import getConfiguration
 from collective.exportimport import _
 from collective.exportimport import config
+from collective.exportimport import mark_request
 from collective.exportimport.interfaces import IBase64BlobsMarker
 from collective.exportimport.interfaces import IMigrationMarker
 from collective.exportimport.interfaces import IPathBlobsMarker
@@ -23,7 +24,6 @@ from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
 from zope.component import getMultiAdapter
 from zope.component import getUtility
 from zope.i18n import translate
-from zope.interface import alsoProvides
 from zope.interface import noLongerProvides
 from zope.schema import getFields
 
@@ -177,10 +177,10 @@ class ExportContent(BrowserView):
 
         if self.include_blobs == 1:
             # Add marker-interface to request to use our custom serializers
-            alsoProvides(self.request, IBase64BlobsMarker)
+            mark_request(self.request, IBase64BlobsMarker)
         elif self.include_blobs == 2:
             # Add marker interface to export blob paths
-            alsoProvides(self.request, IPathBlobsMarker)
+            mark_request(self.request, IPathBlobsMarker)
         else:
             # Use the default plone.restapi serializer,
             # which gives a download url.
@@ -188,7 +188,7 @@ class ExportContent(BrowserView):
 
         if self.migration:
             # Add marker-interface to request to use custom serializers
-            alsoProvides(self.request, IMigrationMarker)
+            mark_request(self.request, IMigrationMarker)
 
         # to get a useful filename...
         filename = self.request.form.get("filename")
@@ -358,7 +358,7 @@ class ExportContent(BrowserView):
         logger.info(u"Exporting {} {}".format(len(brains), self.portal_type))
 
         # Override richtext serializer to export links using resolveuid/xxx
-        alsoProvides(self.request, IRawRichTextMarker)
+        mark_request(self.request, IRawRichTextMarker)
 
         for index, brain in enumerate(brains, start=1):
             skip = False
